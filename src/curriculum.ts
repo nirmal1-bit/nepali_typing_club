@@ -1,0 +1,327 @@
+import { SECTIONS, type SectionDef } from './course/sections.ts'
+import { EARLY_WORDS, GRADED, PATTERNS, RARE_WORDS, TIPS, TRICKY } from './course/text/basic.ts'
+import { LETTERS, NOTICES, REPORTS } from './course/text/loksewa.ts'
+import { LEVELS } from './course/text/passages.ts'
+import { FINGER, GLYPH, isLeftHand, strokeFor } from './layout.ts'
+import { weakKeys } from './misses.ts'
+import { needs, toKeys, typeable } from './preeti.ts'
+import { display } from './text.ts'
+import { ADMIN_WORDS, OFFICE_SENTENCES, SENTENCES, WORDS } from './words.ts'
+
+export type Kind = 'new' | 'practice' | 'review' | 'words' | 'sentences' | 'test' | 'game'
+  | 'travel' | 'anchor' | 'pattern' | 'tricky' | 'tip' | 'dynamic' | 'passage'
+export type GameMode = 'fall' | 'balloon' | 'race'
+
+export interface Lesson {
+  /** position in the course (shown to the learner) */
+  id: number
+  /** permanent name, used to save results */
+  key: string
+  stage: number
+  kind: Kind
+  title: string
+  desc: string
+  text: string
+  /** letters shown on the course map tile */
+  keys: string[]
+  goalWpm: number
+  minAcc: number
+  /** new-key lessons: the units being introduced */
+  units?: string[]
+  game?: { mode: GameMode; items: string[]; target: number; speed: number }
+  /** the unit this lesson belongs to on the course map */
+  group: Group
+}
+export interface Group { id: number; label: string; sub: string }
+export interface Stage { id: number; title: string; ne: string; desc: string; keys: string[]; lessons: Lesson[] }
+
+/* ---------- helpers ---------- */
+type Rng = () => number
+function rngFor(seed: number): Rng {
+  let a = seed * 2654435761 + 12345
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+const pick = <T,>(r: Rng, a: T[]): T => a[Math.floor(r() * a.length)]
+const shuffle = <T,>(r: Rng, a: T[]): T[] => {
+  const b = [...a]
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] }
+  return b
+}
+const uniq = <T,>(a: T[]) => [...new Set(a)]
+const chunk = <T,>(a: T[], n: number): T[][] => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n))
+const within = (n: Set<string>, learned: Set<string>) => { for (const x of n) if (!learned.has(x)) return false; return true }
+
+const COMBO_TEXT: Record<string, string> = {
+  'cf': 'आ', 'cf]': 'ओ', 'cf}': 'औ', 'f]': 'ो', 'f}': 'ौ', '0f': 'ण', 'if': 'ष', 'If': 'क्ष', km: 'फ', em: 'झ', pm: 'ऊ', qm: 'क्र', Qm: 'क्त', 'O{': 'ई', 'P]': 'ऐ',
+}
+/** What a unit types, as Unicode. */
+export const unitText = (u: string) => COMBO_TEXT[u] ?? (u === '«' ? 'ट्र' : GLYPH[u] ?? u)
+
+type Cls = 'cons' | 'half' | 'matra' | 'joiner' | 'halant' | 'reph' | 'vowel' | 'digit' | 'other'
+const clsCache = new Map<string, Cls>()
+function cls(u: string): Cls {
+  let c = clsCache.get(u)
+  if (!c) clsCache.set(u, (c = classify(u)))
+  return c
+}
+function classify(u: string): Cls {
+  const o = unitText(u)
+  if (u === '{') return 'reph'
+  if (u === '¥') return 'half'
+  if (o === '्') return 'halant'
+  if (o.startsWith('्')) return 'joiner'
+  if (/^[\u093E-\u094C\u0901-\u0903]/.test(o)) return 'matra'
+  if (/^[\u0915-\u0939]/.test(o)) return o.endsWith('्') ? 'half' : 'cons'
+  if (/^[\u0904-\u0914]/.test(o)) return 'vowel'
+  return /[\u0966-\u096F]/.test(o) ? 'digit' : 'other'
+}
+
+interface Entry { w: string; n: Set<string> }
+const entries = (list: string[]): Entry[] => uniq(list).filter(typeable).map((w) => ({ w, n: needs(w) }))
+const DICT = entries([...EARLY_WORDS, ...RARE_WORDS, ...WORDS, ...ADMIN_WORDS])
+const BY_UNIT = new Map<string, Entry[]>()
+for (const e of DICT) for (const u of e.n) { const l = BY_UNIT.get(u); if (l) l.push(e); else BY_UNIT.set(u, [e]) }
+// `learned` only grows, so its size identifies it: cache which dictionary words it allows
+const KNOWN = new Map<number, Entry[]>()
+function known(learned: Set<string>): Entry[] {
+  let k = KNOWN.get(learned.size)
+  if (!k) KNOWN.set(learned.size, (k = DICT.filter((e) => within(e.n, learned))))
+  return k
+}
+const SENT = entries([...GRADED, ...SENTENCES])
+
+// letters that made-up words are padded with once enough have been learned
+const EASY = new Set(['s', 'g', 'd', '/', 't', ';', 'n', 'k', 'a', 'h', 'f', 'l', ']', 'L', "'"])
+
+/** Text for `units` that uses nothing outside `learned`. Real words first, made-up ones to fill. */
+class Drill {
+  private r: Rng
+  private learned: Set<string>
+  constructor(r: Rng, learned: Set<string>) { this.r = r; this.learned = learned }
+  private ok(w: string) { return typeable(w) && within(needs(w), this.learned) }
+  private of(c: Cls, pool: Iterable<string> = this.learned) { return [...pool].filter((u) => cls(u) === c).map(unitText) }
+
+  /** The unit on a carrier letter, so it can be typed on its own. */
+  token(u: string): string | null {
+    const o = unitText(u), c = cls(u)
+    if (c === 'digit' || c === 'other' || c === 'cons' || c === 'vowel') return o
+    const cons = [...(u === '¥' ? ['य'] : []), 'म', 'प', 'क', 'न', ...this.of('cons')]
+    const make = { matra: (x: string) => x + o, halant: (x: string) => x + '्', joiner: (x: string) => x + o, reph: (x: string) => 'र्' + x, half: (x: string) => o + x }[c]
+    return cons.map(make).find((w) => this.ok(w) && needs(w).has(u)) ?? null
+  }
+  /** Made-up but typeable word containing `u`, using only letters from `pool`. */
+  word(u: string, pool: Iterable<string> = this.learned): string | null {
+    const c = cls(u), o = unitText(u), p = [...pool].filter((x) => this.learned.size < 24 || pool !== this.learned || EASY.has(x) || cls(x) === 'digit')
+    if (c === 'digit') { const d = this.of('digit', p); return [o, ...Array.from({ length: 1 + Math.floor(this.r() * 3) }, () => pick(this.r, d))].join('') }
+    let cons = this.of('cons', p), matra = this.of('matra', p).filter((m) => !/[ँंः]/.test(m))
+    if (!cons.length) cons = this.of('cons')
+    if (u === '¥') cons = ['य']
+    if (c === 'other') {
+      const has = (x: string) => this.learned.has(x), num = () => pick(this.r, this.of('digit')) + (this.r() < 0.6 ? pick(this.r, this.of('digit')) : '')
+      if (u === '=') return this.r() < 0.4 ? 'रु.' + num() : `${num()}.${num()}`
+      if (u === 'Ü') return num() + '%'
+      if (u === '÷' || u === 'Ö') return num() + o + num()
+      const w = pick(this.r, known(this.learned)).w.replace('?', '')
+      for (const [a, b] of ['-_', 'æÆ', '…Ú']) if ((u === a || u === b) && has(a) && has(b)) return GLYPH[a] + w + GLYPH[b]
+      if (u === '–') return `${w}-${w}`
+      return w + o
+    }
+    if (matra.length === 0) matra = ['']
+    for (let i = 0; i < 30; i++) {
+      const syl = () => pick(this.r, cons) + (this.r() < 0.5 ? pick(this.r, matra) : '')
+      const own = c === 'cons' ? o + (this.r() < 0.4 ? pick(this.r, matra) : '') : c === 'vowel' ? o : c === 'matra' ? pick(this.r, cons) + o
+        : c === 'half' ? o + pick(this.r, cons) : c === 'reph' ? 'र्' + pick(this.r, cons) : pick(this.r, cons) + o
+      const w = c === 'halant' ? syl() + own : c === 'vowel' ? own + syl() : this.r() < 0.5 && c !== 'reph' && c !== 'half' ? own + syl() : syl() + own + (this.r() < 0.4 ? syl() : '')
+      if (this.ok(w) && needs(w).has(u)) return w
+    }
+    return this.token(u)
+  }
+  /** `n` words that practise `units`; `real` is the share taken from the dictionary. */
+  text(units: string[], n: number, real: number): string {
+    const dict = new Map(units.map((u) => [u, shuffle(this.r, (BY_UNIT.get(u) ?? []).filter((e) => within(e.n, this.learned)).map((e) => e.w))]))
+    const out: string[] = []
+    for (let i = 0; i < n * 3 && out.length < n; i++) {
+      const u = units[i % units.length]
+      const w = (this.r() < real ? dict.get(u)!.pop() : undefined) ?? this.word(u)
+      if (w && w !== out[out.length - 1]) out.push(w)
+    }
+    return shuffle(this.r, out).join(' ')
+  }
+  /** Real words only. */
+  words(units: string[] | null, n: number): string[] {
+    const c = known(this.learned).filter((e) => !units || units.some((u) => e.n.has(u)))
+    return shuffle(this.r, c).slice(0, n).map((e) => e.w)
+  }
+}
+
+const GAMES: GameMode[] = ['balloon', 'fall', 'race']
+const GAME_NAME: Record<GameMode, string> = { fall: 'Falling Words', balloon: 'Balloon Pop', race: 'Car Race' }
+const shown = (us: string[]) => us.map((u) => display(unitText(u))).join(' ')
+
+/** Everything taught before each "Your weak keys" lesson, for building its text later. */
+const LEARNED_AT = new Map<string, Set<string>>()
+
+function build(): Stage[] {
+  const stages: Stage[] = []
+  const learned = new Set<string>()
+  let id = 0, groupId = 0, gameNo = 0
+  let group: Group = { id: 0, label: '', sub: '' }
+  const usedSentences = new Set<string>()
+
+  SECTIONS.forEach((def: SectionDef, si) => {
+    const stage = si + 1, slug = `s${stage}`
+    const lessons: Lesson[] = []
+    const newGroup = (label: string, sub: string) => { group = { id: ++groupId, label, sub } }
+    const counts: Record<string, number> = {}
+    const add = (kind: Kind, title: string, desc: string, text: string, more: Partial<Lesson> = {}) => {
+      if (!text.trim() && !more.game) return
+      // key = section + kind + running number, so other sections can change without moving it
+      const n = (counts[kind] = (counts[kind] ?? 0) + 1)
+      lessons.push({ id: ++id, key: `${slug}.${kind}.${more.units ? more.units.map((u) => [...u].map((c) => c.charCodeAt(0).toString(16)).join('')).join('_') : n}`,
+        stage, kind, title, desc, text, keys: [], goalWpm: 5, minAcc: 80, group, ...more })
+    }
+    const drill = () => new Drill(rngFor((id + 1) * 7), learned)
+    const r = rngFor(1000 + stage)
+
+    const game = (units: string[] | null) => {
+      const mode = GAMES[gameNo++ % 3], d = drill()
+      const words = uniq([...(units ? d.words(units, 20) : []), ...d.words(null, 14)])
+      const items = mode === 'balloon' && units ? uniq([...units.map((u) => d.token(u)).filter((x) => x !== null), ...words.filter((w) => toKeys(w).length <= 6).slice(0, 10)]) : words
+      add('game', GAME_NAME[mode], mode === 'fall' ? 'Type the falling words before they hit the ground.'
+        : mode === 'balloon' ? 'Pop the balloons before they float away.' : 'Type fast to beat the other cars.',
+      mode === 'race' ? words.slice(0, 14).join(' ') : '', { game: { mode, items, target: mode === 'race' ? 0 : 14, speed: 7 } })
+    }
+    const dynamic = () => {
+      const d = drill()
+      add('dynamic', 'Your weak keys', 'Built from the keys you miss most.', d.words(null, 12).join(' '))
+      LEARNED_AT.set(lessons[lessons.length - 1].key, new Set(learned))
+    }
+    const sentences = (n: number, wants?: (e: Entry) => boolean) => {
+      const pool = SENT.filter((e) => within(e.n, learned) && !usedSentences.has(e.w) && (!wants || wants(e)))
+      const got = shuffle(r, pool).slice(0, n)
+      got.forEach((e) => usedSentences.add(e.w))
+      return got.map((e) => e.w)
+    }
+
+    if (def.type === 'keys') {
+      const all: string[] = []
+      const label = def.title === 'Numbers' ? 'Numbers' : 'Words'
+      const tail = 3 // weak keys, test, game
+      const extras: (() => void)[] = []
+      const fixed = def.pairs.length * 2 + Math.floor(def.pairs.length / 2) * 2
+      def.pairs.forEach((pair, pi) => {
+        if (pi % 2 === 0) newGroup(`Unit ${pi / 2 + 1}`, `learn ${shown(def.pairs.slice(pi, pi + 2).flat())}`)
+        for (const u of pair) { learned.add(u); for (const c of u) learned.add(c) }
+        all.push(...pair)
+        const d = drill()
+        const [a, b] = pair.map((u) => d.token(u))
+        const seq = a && b ? [a, a, a, b, b, b, a, b, a, b, a, a, b, b] : [a, a, a, a, a, a, a, a]
+        add('new', `Learn ${shown(pair)}`, 'Meet the new keys.', seq.filter(Boolean).join(' '), { units: pair, keys: pair.map(unitText) })
+        add('practice', `Practice ${shown(pair)}`, 'Just the keys you learned, mixed up.', d.text(pair, 12, 0.35), { keys: pair.map(unitText) })
+        if (pi % 2 === 1) {
+          const four = [...def.pairs[pi - 1], ...pair]
+          add('review', `Review ${shown(four)}`, 'No new keys. All of them together.', drill().text(four, 14, 0.5), { keys: four.map(unitText) })
+          const w = drill().words(four, 12)
+          add('words', `${label} with ${shown(four)}`, `${label} using these keys.`, w.length >= 6 && four.every((u) => w.some((x) => needs(x).has(u))) ? w.join(' ') : drill().text(four, 12, 1), { keys: four.map(unitText) })
+        }
+      })
+      if (def.travel) def.travel.forEach((cols, i) => extras.push(() => {
+        const us = [...cols].filter((u) => learned.has(u))
+        add('travel', `Travel ${i + 1}: ${us.map((u) => strokeFor(u).code.replace(/Key|Digit/, '')).filter((x) => x.length === 1).join(' ')}`, 'One finger up and down its column, always back to the home row.', drill().text(us, 12, 0.2))
+      }))
+      if (def.hands) for (const left of [true, false]) extras.push(() => {
+        const mine = [...learned].filter((u) => [...u].every((c) => { const s = strokeFor(c); return !s.alt && !s.shift && isLeftHand(s.code) === left && FINGER[s.code] }))
+        const pool = new Set(mine), d = drill()
+        const real = DICT.filter((e) => within(e.n, pool)).map((e) => e.w)
+        const words = uniq([...shuffle(r, real).slice(0, 8), ...mine.map((u) => d.word(u, pool)).filter((w): w is string => !!w && within(needs(w), pool))]).slice(0, 14)
+        if (words.length >= 5) add('anchor', `${left ? 'Left' : 'Right'} hand only`, `Rest your ${left ? 'right index finger on J' : 'left index finger on F'} without pressing it. The other hand does all the typing.`, words.join(' '))
+      })
+      def.tips?.forEach((t) => extras.push(() => { if (within(needs(TIPS[t]), learned)) add('tip', `Typing tip ${t + 1}`, 'Read it while you type it.', TIPS[t]) }))
+      newGroup('Build speed', 'words, columns and one-hand practice')
+      const want = def.count - tail
+      for (const x of extras.slice(0, Math.max(0, want - fixed))) x()
+      for (let k = 0; lessons.length < want; k++) {
+        const us = def.pairs.length > 1 ? [...def.pairs[k % def.pairs.length], ...def.pairs[(k + 2) % def.pairs.length]] : all
+        const lines = k % 2 ? sentences(3, (e) => all.some((u) => e.n.has(u))) : []
+        if (lines.length >= 2) add('sentences', 'Sentences', 'Type real sentences.', lines.join(' '))
+        else if (k % 3 === 2) add('review', `Review all ${all.length}`, 'Everything in this section.', drill().text(shuffle(r, all), 16, 0.6), { keys: all.map(unitText) })
+        else {
+          const w = drill().words(us, 14)
+          add('words', `${label} with ${shown(us)}`, `${label} using these keys.`, w.length >= 8 ? w.join(' ') : drill().text(us, 14, 0.8), { keys: us.map(unitText) })
+        }
+      }
+      newGroup('Finish', 'section check')
+      dynamic()
+      add('test', `${def.title} test`, '95% accuracy at the goal speed earns three stars.', drill().text(all.length > 18 ? shuffle(r, all).slice(0, 18) : all, 18, 0.8), { minAcc: 85 })
+      game(all)
+      stages.push({ id: stage, title: def.title, ne: def.ne, desc: def.desc, keys: uniq(all.map(unitText)), lessons })
+    } else {
+      if (def.type === 'level') {
+        const body = def.count - 3
+        const isNew = (e: Entry) => def.n !== 3 || [...e.n].some((u) => cls(u) === 'digit')
+        for (let i = 0; i < body; i++) {
+          if (i % 8 === 0) newGroup(`Set ${i / 8 + 1}`, 'words, then sentences')
+          const lines = i % 4 === 0 ? [] : sentences(def.n === 1 ? 2 : 3, isNew)
+          if (lines.length >= 2) add('sentences', 'Sentences', 'Type real sentences.', lines.join(' '))
+          else if (i % 4 === 2) add('test', `Speed check ${Math.floor(i / 4) + 1}`, 'Go a little faster, stay accurate.', drill().words(null, 18).join(' '), { minAcc: 85 })
+          else add('words', 'Words', 'Common Nepali words.', drill().words(null, 14).join(' '))
+        }
+        newGroup('Finish', 'section check')
+        dynamic()
+        add('test', `${def.title} test`, '95% accuracy at the goal speed earns three stars.', drill().words(null, 24).join(' '), { minAcc: 85 })
+        game(null)
+      } else if (def.type === 'pattern') {
+        newGroup('Patterns', 'the same endings until they are automatic')
+        PATTERNS[def.n].slice(0, def.count).forEach(([p, text]) => add('pattern', p, 'Type the ending in one movement.', `${text} ${text}`, { keys: [p] }))
+      } else if (def.type === 'tricky') {
+        newGroup('Tricky words', 'look carefully before each word')
+        TRICKY[def.n].slice(0, def.count).forEach(([f, text]) => add('tricky', f, 'Words that are easy to mix up.', `${text} ${shuffle(r, text.split(' ')).join(' ')}`, { keys: [f], minAcc: 85 }))
+      } else if (def.type === 'passages') {
+        LEVELS.forEach((lv, li) => {
+          newGroup(`Level ${li + 1}`, lv.title)
+          lv.items.forEach((p) => add('passage', p.title, lv.title, p.text, { minAcc: 85 }))
+        })
+      } else {
+        newGroup('Vocabulary', 'office words')
+        chunk(shuffle(r, uniq(ADMIN_WORDS).filter(typeable)), 20).slice(0, 8).forEach((ws, i) => add('words', `Office words ${i + 1}`, 'Government and administration vocabulary.', ws.join(' ')))
+        for (const [name, sub, list] of [['Letters', 'निवेदन र पत्र', LETTERS], ['Notices', 'सूचना', NOTICES], ['Reports', 'प्रतिवेदन', REPORTS]] as const) {
+          newGroup(name, sub)
+          list.forEach((p) => add('passage', p.title, 'Office document.', p.text, { minAcc: 88 }))
+        }
+        newGroup('Mock tests', 'about five minutes at 25 wpm')
+        const pool = [...OFFICE_SENTENCES.filter(typeable), ...LETTERS.map((x) => x.text), ...NOTICES.map((x) => x.text)]
+        for (let i = 0; lessons.length < def.count; i++) {
+          const t: string[] = []
+          for (const x of shuffle(r, pool)) { if (toKeys(t.join(' ')).length >= 625) break; t.push(x) }
+          add('test', `Mock test ${i + 1}`, 'Exam-length official text. For a timed run with a clock, use the Typing test tab.', t.join(' '), { minAcc: 92 })
+        }
+      }
+      stages.push({ id: stage, title: def.title, ne: def.ne, desc: def.desc, keys: [], lessons })
+    }
+
+    // goals rise through each section; new keys start slowly again
+    const [lo, hi] = def.goal
+    lessons.forEach((l, i) => {
+      l.goalWpm = l.kind === 'new' ? 3 : Math.round(lo + ((hi - lo) * i) / Math.max(1, lessons.length - 1))
+      if (l.game) l.game.speed = Math.round((6 + (9 * si) / SECTIONS.length) * 10) / 10
+    })
+  })
+  return stages
+}
+
+export const STAGES: Stage[] = build()
+export const LESSONS: Lesson[] = STAGES.flatMap((s) => s.lessons)
+export const lessonById = (id: number): Lesson | undefined => LESSONS[id - 1]
+
+/** The text to type. "Your weak keys" lessons are rebuilt from the learner's own mistakes each time. */
+export function lessonText(l: Lesson): string {
+  const learned = LEARNED_AT.get(l.key)
+  if (l.kind !== 'dynamic' || !learned) return l.text
+  const weak = weakKeys(learned)
+  return (weak.length && new Drill(rngFor(Math.floor(Math.random() * 1e6)), learned).text(weak, 14, 0.7)) || l.text
+}
