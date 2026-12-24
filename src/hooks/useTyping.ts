@@ -47,14 +47,14 @@ export function useTyping(text: string, active: boolean, onDone: (r: TypingDone)
       let next: S
       if (to) {
         next = { cur: to, correct: c.correct + 1, errors: c.errors, start }
-        playKey(true, code)
+        playKey(code)
         recordKey(ch, true)
         stamps.current.push({ idx: strokesDone(enc, to), t: Date.now() })
       } else {
         next = { ...c, errors: c.errors + 1, start }
         misses.current[exp] = (misses.current[exp] ?? 0) + 1
         recordKey(exp, false)
-        playKey(false, code)
+        playKey(code)
         setWrong(code)
         clearTimeout(timer.current)
         timer.current = window.setTimeout(() => setWrong(null), 250)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toggleCoach, useCoachOn } from '../coach'
 import { useGlyphs } from '../glyphs'
+import { setKb, useKb } from '../kbsettings'
 import { useShowKeys } from '../showkeys'
 import { SOUND_LABEL, type SoundMode } from '../sound'
 import type { Theme } from '../storage'
@@ -33,7 +34,7 @@ function Pick({ label, value, options, onPick }: { label: string; value: string;
 export default function Settings({ theme, onTheme, sound, onSound, free, onFree, onKeyboard, onReset }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null)
-  const font = useGlyphs(), keys = useShowKeys(), coach = useCoachOn()
+  const font = useGlyphs(), keys = useShowKeys(), coach = useCoachOn(), { english } = useKb()
 
   useEffect(() => {
     if (!open) return
@@ -63,7 +64,8 @@ export default function Settings({ theme, onTheme, sound, onSound, free, onFree,
           <Row title="Nepali font" note={font.status === 'missing' ? 'Preeti file not found' : 'How letters look'}>
             <Pick label="Nepali font" value={font.mode} options={[['noto', 'Noto'], ['preeti', 'Preeti']]} onPick={font.toggle} />
           </Row>
-          <Row title="English keys" note="Shown under each word"><Switch on={keys.on} label="English keys" onFlip={keys.toggle} /></Row>
+          <Row title="Nepali only" note="Hide all English letters"><Switch on={!english} label="Nepali only" onFlip={() => setKb({ english: !english })} /></Row>
+          {english && <Row title="English keys" note="Shown under each word"><Switch on={keys.on} label="English keys" onFlip={keys.toggle} /></Row>}
           <Row title="Habre" note="Reacts while you type"><Switch on={coach} label="Habre" onFlip={toggleCoach} /></Row>
           <Row title="Key sound" note="Real switch recordings">
             <select aria-label="Key sound" value={sound} onChange={(e) => onSound(e.target.value as SoundMode)}>
@@ -73,7 +75,7 @@ export default function Settings({ theme, onTheme, sound, onSound, free, onFree,
           <Row title="Unlock all lessons" note="Open any key, in any order"><Switch on={free} label="Unlock all lessons" onFlip={onFree} /></Row>
           <div className="set-foot">
             <button onClick={() => { setOpen(false); onKeyboard() }}>Keyboard look and size</button>
-            <button className="quiet" onClick={() => confirm('Reset all progress? Your stars and speeds will be deleted.') && onReset()}>Reset progress</button>
+            <button className="quiet" onClick={() => confirm('Reset all progress? Your stars, speeds, badges, practice days and missed keys will be deleted.') && onReset()}>Reset progress</button>
           </div>
         </div>
       )}

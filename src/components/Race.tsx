@@ -1,28 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { lessonById, type Lesson } from '../curriculum'
 import { useTyping } from '../hooks/useTyping'
-import { playLose, playWin } from '../sound'
+import { BUS, ROAD, SCOOTER, TEMPO, TRUCK } from '../scenes'
 import type { Progress, Result } from '../storage'
 import Clusters from './Clusters'
-import Coach from './Coach'
-import Keyboard from './Keyboard'
+import { Art, GameTop, StartPanel } from './GameParts'
+import Habre from './Habre'
 import NextKey from './NextKey'
 import ResultModal, { outcome } from './ResultModal'
 
 interface Props {
   lesson: Lesson
-  onSave: (id: number, r: Result) => void
+  onSave: (id: number, r: Result, clean?: boolean) => void
   onExit: () => void
   onGoto: (id: number) => void
   progress: Progress
   free: boolean
 }
 
-const BOTS = [{ n: 'Sita', e: '', f: 0.6 }, { n: 'Ram', e: '', f: 0.85 }, { n: 'Hari', e: '', f: 1.05 }]
+const BOTS = [{ n: 'Sita', art: TEMPO, f: 0.6 }, { n: 'Ram', art: BUS, f: 0.85 }, { n: 'Hari', art: TRUCK, f: 1.05 }]
+const PLACE = ['', '1st', '2nd', '3rd', '4th']
 
+/** Pokhara to Kathmandu: every key moves the scooter. */
 export default function Race({ lesson, onSave, onExit, onGoto, progress, free }: Props) {
-  const [count, setCount] = useState(3)
-  const [result, setResult] = useState<(Result & ReturnType<typeof outcome> & { rank: number }) | null>(null)
+  const [count, setCount] = useState<number | null>(null)
+  const [result, setResult] = useState<(Result & ReturnType<typeof outcome> & { rank: number; secs: number }) | null>(null)
   const text = lesson.text
   const goal = Math.max(lesson.goalWpm, 6)
   const speeds = BOTS.map((b) => (goal * b.f * 5) / 60) // chars per second
@@ -34,15 +36,13 @@ export default function Race({ lesson, onSave, onExit, onGoto, progress, free }:
     const wpm = Math.round(r.correct / 5 / Math.max(r.ms / 60000, 1 / 600))
     const accuracy = Math.round((r.correct / Math.max(r.correct + r.errors, 1)) * 100)
     const change = outcome(progress, free, lesson, { stars, wpm })
-    onSave(lesson.id, { stars, wpm, accuracy })
-    if (stars) playWin()
-    else playLose()
-    setResult({ stars, wpm, accuracy, rank, ...change })
+    onSave(lesson.id, { stars, wpm, accuracy }, r.errors === 0)
+    setResult({ stars, wpm, accuracy, rank, secs, ...change })
   })
 
   useEffect(() => {
-    if (count <= 0) return
-    const id = setTimeout(() => setCount((c) => c - 1), 800)
+    if (!count) return
+    const id = setTimeout(() => setCount(count - 1), 800)
     return () => clearTimeout(id)
   }, [count])
 
@@ -52,7 +52,7 @@ export default function Race({ lesson, onSave, onExit, onGoto, progress, free }:
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); restart() }
+      if (e.key === 'Escape') { e.preventDefault(); if (count === null) onExit(); else restart() }
       if (e.key === 'Enter' && result && result.stars > 0) { e.preventDefault(); next() }
     }
     window.addEventListener('keydown', h)
@@ -61,40 +61,37 @@ export default function Race({ lesson, onSave, onExit, onGoto, progress, free }:
 
   const elapsed = t.started && !result ? (t.now - t.start) / 1000 : 0
   const me = Math.min(t.idx / t.enc.total, 1)
-  const lanes: { n: string; e: string; p: number; you?: boolean }[] = [
-    ...BOTS.map((b, i) => ({ n: b.n, e: b.e, p: Math.min(1, (elapsed * speeds[i]) / t.enc.total) })),
-    { n: 'You', e: '', p: me, you: true },
-  ]
-  const target = t.target
+  const at = speeds.map((sp) => Math.min(1, ((result?.secs ?? elapsed) * sp) / t.enc.total))
+  const place = result?.rank ?? 1 + at.filter((p) => p > me).length
+  const ready = count === null
+  const lane = (p: number) => ({ '--p': p }) as CSSProperties
 
   return (
-    <div className="lesson">
-      <div className="lesson-top">
-        <button className="ghost" onClick={onExit}>← Map</button>
-        <div className="lesson-title"><small>Lesson {lesson.id} · game</small><h2>{lesson.title}</h2></div>
-        <button className="ghost" onClick={restart}>↺ Restart <kbd>Esc</kbd></button>
-      </div>
-
-      <div className="track">
-        {lanes.map((l) => (
-          <div className={`lane ${l.you ? 'you' : ''}`} key={l.n}>
-            <span className="lname">{l.n}</span>
-            <div className="road"><span className="car" style={{ left: `calc(${l.p * 100}% - ${l.p * 28}px)` }} /><i className="flag" /></div>
-          </div>
+    <div className="game">
+      <GameTop no={lesson.id} name="पोखरा – काठमाडौँ" onExit={onExit}>
+        <span className="game-stats">
+          <span>Place <b className="acc">{PLACE[place]}</b></span>
+          <span>WPM <b>{t.wpm}</b></span>
+          <span>Accuracy <b>{t.acc}%</b></span>
+        </span>
+        <button className="ghost" onClick={restart} disabled={ready}>Restart <kbd>esc</kbd></button>
+      </GameTop>
+      <div className="stage road">
+        <Art svg={ROAD} className="scene" />
+        {BOTS.map((b, i) => (
+          <div key={b.n} className={`rider r${i}`} style={lane(at[i])}><b>{b.n}</b><Art svg={b.art} className="ride" /></div>
         ))}
-        {count > 0 && <div className="countdown">{count}</div>}
+        <div className="rider r3 you" style={lane(me)}>
+          <b>You</b>
+          <div className="ride"><Habre mood={t.wrong ? 'surprised' : 'focus'} size={88} /><Art svg={SCOOTER} className="scooter" /></div>
+        </div>
+        {!!count && <div className="countdown ne" role="status">{['', '१', '२', '३'][count]}</div>}
+        {ready && <StartPanel name="गाडी दौड" title={lesson.title} onStart={() => setCount(3)}>Every key you type moves your scooter. Reach the Kathmandu gate first.</StartPanel>}
       </div>
-
-      <div className="stats">
-        <div><b>{t.wpm}</b><span>WPM</span></div>
-        <div><b>{t.acc}%</b><span>Accuracy</span></div>
-      </div>
-      <div className="with-coach">
+      <div className="race-text">
         <div className="paper ne"><Clusters enc={t.enc} ci={t.ci} err={!!t.wrong} keys /></div>
-        <Coach correct={t.correct} errors={t.errors} wpm={t.wpm} goal={goal} progress={me} active={!result} />
+        <NextKey target={t.target} />
       </div>
-      {count === 0 && <NextKey target={target} />}
-      <Keyboard target={count === 0 ? target : null} wrong={t.wrong} />
 
       {result && (
         <ResultModal
@@ -102,7 +99,7 @@ export default function Race({ lesson, onSave, onExit, onGoto, progress, free }:
           record={result.record}
           unlocked={result.unlocked}
           lesson={lesson} progress={progress} free={free}
-          stats={[{ label: 'Place', value: `#${result.rank}` }, { label: 'WPM', value: result.wpm }, { label: 'Accuracy', value: `${result.accuracy}%` }]}
+          stats={[{ label: 'Place', value: PLACE[result.rank] }, { label: 'WPM', value: result.wpm }, { label: 'Accuracy', value: `${result.accuracy}%` }]}
           failHint="You finished last. Try again!"
           onRetry={restart} onExit={onExit} onGoto={onGoto}
         />

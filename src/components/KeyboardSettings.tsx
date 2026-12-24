@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
-import { setKb, useKb, type KbSettings } from '../kbsettings'
+import { setKb, useKb, useKeyName, type KbSettings } from '../kbsettings'
 import { KB_THEMES, kbTheme } from '../kbthemes'
-import { CHARS, chLabel, strokeFor } from '../layout'
+import { CHARS, strokeFor } from '../layout'
 import { toKeys } from '../preeti'
 import { playKey, SOUND_LABEL, type SoundMode } from '../sound'
 import Keyboard from './Keyboard'
@@ -18,7 +18,7 @@ function Row<T extends string | boolean>({ title, note, value, options, onPick }
 }
 
 export default function KeyboardSettings({ sound, onSound }: { sound: SoundMode; onSound: (m: SoundMode) => void }) {
-  const kb = useKb()
+  const kb = useKb(), keyName = useKeyName()
   const theme = kbTheme(kb.theme)
   const [at, setAt] = useState({ w: 0, i: 0 })
   const [wrong, setWrong] = useState<string | null>(null)
@@ -27,7 +27,7 @@ export default function KeyboardSettings({ sound, onSound }: { sound: SoundMode;
   const target = strokeFor(keys[at.i])
 
   const answer = (ok: boolean, code: string) => {
-    playKey(ok, code)
+    playKey(code)
     setWrong(ok ? null : code)
     if (ok) setAt(at.i + 1 < keys.length ? { ...at, i: at.i + 1 } : { w: (at.w + 1) % WORDS.length, i: 0 })
   }
@@ -51,7 +51,7 @@ export default function KeyboardSettings({ sound, onSound }: { sound: SoundMode;
         </div>
         <div className="ktry">
           <b className="ne">{word}</b>
-          <span className="kseq">{keys.map((c, i) => <kbd key={i} className={i === at.i ? 'cur' : i < at.i ? 'done' : ''}>{chLabel(c)}</kbd>)}</span>
+          <span className="kseq">{keys.map((c, i) => <kbd key={i} className={i === at.i ? 'cur' : i < at.i ? 'done' : ''}>{keyName(c)}</kbd>)}</span>
           <input aria-label="Try the keyboard: type the word shown" placeholder="Click, then type" value="" onChange={() => {}} onKeyDown={press} />
         </div>
       </div>
@@ -69,7 +69,8 @@ export default function KeyboardSettings({ sound, onSound }: { sound: SoundMode;
       </section>
       <section>
         <h2>Keys</h2>
-        {row('legend', 'Big letter on each key', [['ne', 'Nepali'], ['eq', 'Nepali, larger English'], ['en', 'English']], 'Nepali and English are always both shown.')}
+        {row('english', 'English letters', [[true, 'Show'], [false, 'Hide']], 'Hide them to learn from Nepali letters only, here and in every lesson.')}
+        {kb.english && row('legend', 'Big letter on each key', [['ne', 'Nepali'], ['eq', 'Nepali, larger English'], ['en', 'English']], 'Nepali and English are both shown.')}
         {row('shift', 'Shift letters', [[true, 'Show'], [false, 'Hide']], 'The small letter in the top right corner.')}
         {row('next', 'Next key', [['fill', 'Filled'], ['ring', 'Outlined']], 'How the key to press is marked.')}
         {row('hands', 'Hands', [[true, 'Show'], [false, 'Hide']], 'Show which finger presses the next key.')}

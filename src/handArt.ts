@@ -100,12 +100,12 @@ export function thumbArt(d: 'lt' | 'rt', tip: Pt): DigitArt {
 }
 
 /** Everything to draw for a pose. `active` digits are returned separately so they can be coloured. */
-export function handArt(tips: Tips, active: Digit[] = [], leftOnly = false) {
+export function handArt(tips: Tips, active: Digit[] = [], side?: 'l' | 'r') {
   const all: DigitArt[] = [
     thumbArt('lt', tips.lt), thumbArt('rt', tips.rt),
     ...(['lp', 'lr', 'lm', 'li', 'ri', 'rm', 'rr', 'rp'] as const).map((d) => fingerArt(d, tips[d])),
   ]
-  const digits = leftOnly ? all.filter((x) => x.d[0] === 'l') : all
+  const digits = side ? all.filter((x) => x.d[0] === side) : all
   const by = Object.fromEntries(all.map((x) => [x.d, x])) as Record<Digit, DigitArt>
   // outer edges of the hands continue from the pinkies' outer sides, flaring a little
   const lo = by.lp.outer, ro = by.rp.outer
@@ -114,7 +114,7 @@ export function handArt(tips: Tips, active: Digit[] = [], leftOnly = false) {
     `M${pt(ro)} C${pt({ x: ro.x + 4, y: ro.y + 40 })} ${pt({ x: ro.x + 20, y: ro.y + 110 })} ${pt({ x: ro.x + 30, y: ro.y + 230 })}`,
   ]
   return {
-    lines: [...digits.filter((x) => !active.includes(x.d)).map((x) => x.path), ...(leftOnly ? edges.slice(0, 1) : edges)],
+    lines: [...digits.filter((x) => !active.includes(x.d)).map((x) => x.path), ...(side ? [edges[side === 'l' ? 0 : 1]] : edges)],
     active: digits.filter((x) => active.includes(x.d)).map((x) => x.path),
   }
 }

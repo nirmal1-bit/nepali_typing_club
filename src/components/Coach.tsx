@@ -11,6 +11,9 @@ interface Props {
   goal?: number
   /** lives lost, in the games */
   lost?: number
+  /** words finished, in the games, and what हाब्रे says for each */
+  cleared?: number
+  cheer?: string
   /** false once the result is showing */
   active?: boolean
   /** how far through the text or the clock, 0 to 1 */
@@ -19,10 +22,10 @@ interface Props {
 
 const STREAKS: Record<number, [HabreMood, string]> = { 30: ['good', 'राम्रो!'], 75: ['happy', 'शाबास!'], 150: ['proud', 'कमाल!'] }
 const TEA_MS = 9000, SLEEP_MS = 40000
-const fresh = () => ({ correct: 0, errors: 0, lost: 0, streak: 0, recent: [] as boolean[], until: 0, rank: 0, tier: 0, paceAt: 0, nudgeAt: 0, t0: 0, rough: false, base: 'type' as HabreMood })
+const fresh = () => ({ correct: 0, errors: 0, lost: 0, cleared: 0, streak: 0, recent: [] as boolean[], until: 0, rank: 0, tier: 0, paceAt: 0, nudgeAt: 0, t0: 0, rough: false, base: 'type' as HabreMood })
 
 /** हाब्रे beside the text: types along with you and reacts to mistakes, streaks, pace and pauses. */
-function CoachView({ correct, errors, wpm = 0, goal = 0, lost = 0, active = true, progress = 0 }: Props) {
+function CoachView({ correct, errors, wpm = 0, goal = 0, lost = 0, cleared = 0, cheer, active = true, progress = 0 }: Props) {
   const [look, setLook] = useState<{ mood: HabreMood; say?: string }>({ mood: 'wave' })
   const m = useRef(fresh())
   const back = useRef(0), tea = useRef(0), nap = useRef(0)
@@ -51,6 +54,8 @@ function CoachView({ correct, errors, wpm = 0, goal = 0, lost = 0, active = true
       return
     }
     const right = correct > s.correct, bad = errors > s.errors, hurt = lost > s.lost
+    const caught = cleared > s.cleared
+    s.cleared = cleared
     s.correct = correct; s.errors = errors; s.lost = lost
     if (!right && !bad && !hurt) return
 
@@ -74,6 +79,7 @@ function CoachView({ correct, errors, wpm = 0, goal = 0, lost = 0, active = true
     s.streak++
     const praise = STREAKS[s.streak] ?? (s.streak % 150 === 0 ? STREAKS[150] : undefined)
     if (praise) react(1, ...praise, 2000)
+    else if (caught && cheer) react(0, 'happy', cheer, 1200)
     if (s.rough && s.streak >= 10 && react(2, 'relief', 'ठीक भयो!', 2200)) s.rough = false
     if (progress >= 0.9 && s.base !== 'focus' && correct >= 30) { s.base = 'focus'; react(2, 'focus', 'अब थोरै!', 2200) }
     if (!goal || correct < 20 || now - s.t0 < 4000) return

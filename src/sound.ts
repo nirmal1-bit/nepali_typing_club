@@ -63,7 +63,7 @@ function loadPack(m: SoundMode): Promise<void> {
   return loading[m]!
 }
 /** Start decoding the chosen pack early so the first keystroke already sounds right. */
-export const preloadSounds = () => { if (mode !== 'off') void loadPack(mode) }
+export const preloadSounds = () => { if (mode !== 'off') { void loadPack(mode); void loadBadge() } }
 
 const ROW: Record<string, number> = {}
 ;[
@@ -102,7 +102,7 @@ function onKeyUp(e: KeyboardEvent) {
   if (buf) play(buf, 0.7)
 }
 
-/* ---------------- synth helpers (fallback + feedback tones) ---------------- */
+/* ---------------- synth helpers (fallback) ---------------- */
 function tone(t: number, freq: number, gain: number, decay: number, type: OscillatorType = 'sine') {
   const { ctx, out } = audio()
   const o = ctx.createOscillator(), g = ctx.createGain()
@@ -120,33 +120,31 @@ function fallbackClick() {
   tone(ctx.currentTime, 190, 0.2, 0.05, 'triangle')
 }
 
-/** Key sound. `code` is KeyboardEvent.code (picks the row / space-bar recording). */
-export function playKey(ok: boolean, code = 'KeyF') {
+/** Key sound, the same for right and wrong keys: nothing else makes a noise while typing. `code` is KeyboardEvent.code (picks the row / space-bar recording). */
+export function playKey(code = 'KeyF') {
   if (mode === 'off') return
   try {
     const pack = packs[mode]
     if (!pack) { void loadPack(mode); fallbackClick() }
     else {
       const buf = pack.press[pressName(code)] ?? pack.press.GENERIC_R4 ?? pack.press.GENERIC_R2
-      if (buf) play(buf, ok ? 1 : 0.6)
+      if (buf) play(buf, 1)
       down.add(code)
-    }
-    if (!ok) {
-      // a soft low "bonk" on top of the muted key so mistakes are noticeable
-      const { ctx } = audio()
-      tone(ctx.currentTime + 0.01, 120, 0.2, 0.16)
-      tone(ctx.currentTime + 0.01, 92, 0.1, 0.18)
     }
   } catch { /* audio unavailable */ }
 }
 
-function chime(freqs: number[], step: number, gain = 0.06) {
+let badge: Promise<AudioBuffer | null> | undefined
+/** The badge sound, from Mixkit (see public/sounds/mixkit/LICENSE.md). */
+const loadBadge = () => (badge ??= fetch('/sounds/mixkit/achievement-completed.mp3')
+  .then(async (r) => (r.ok ? audio().ctx.decodeAudioData(await r.arrayBuffer()) : null)).catch(() => null))
+export async function playBadge() {
   if (mode === 'off') return
-  try {
-    const { ctx } = audio()
-    freqs.forEach((f, i) => tone(ctx.currentTime + i * step, f, gain, 0.35))
-  } catch { /* audio unavailable */ }
+  const buf = await loadBadge()
+  if (!buf) return
+  const { ctx, out } = audio()
+  const src = ctx.createBufferSource()
+  src.buffer = buf
+  src.connect(out)
+  src.start()
 }
-export const playPop = () => { playKey(true, 'KeyF'); chime([1320], 0, 0.03) }
-export const playLose = () => chime([330, 262], 0.14, 0.07)
-export const playWin = () => chime([523, 659, 784, 1047], 0.11, 0.06)

@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react'
 import { Glyph } from '../glyphs'
 import type { Stamp } from '../hooks/useTyping'
+import { useKb } from '../kbsettings'
 import { keysLabel } from '../layout'
 import type { Cluster, Encoded } from '../preeti'
 import { useShowKeys } from '../showkeys'
@@ -23,7 +24,8 @@ interface Props {
 
 /** Renders text word by word, in syllables so Devanagari shaping stays intact. */
 export default function Clusters({ enc, ci, err, keys, bad, stamps, startedAt }: Props) {
-  const show = useShowKeys().on && !!keys
+  const labels = useShowKeys().on, { english } = useKb()
+  const show = labels && english && !!keys
   const words = useMemo(() => {
     const out: Word[] = []
     let cur: Cl[] = [], textEnd = 0

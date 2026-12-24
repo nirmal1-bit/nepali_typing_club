@@ -19,3 +19,8 @@ export function weakKeys(among: ReadonlySet<string>, n = 6): string[] {
     .slice(0, n).map(([k]) => k)
 }
 export const resetKeyStats = () => { stats = {}; localStorage.removeItem(KEY) }
+/** The keys missed most in recent typing, with how many times. */
+export function missedKeys(n: number): { ch: string; n: number }[] {
+  return Object.entries(stats).map(([ch, [, m]]) => ({ ch, n: Math.round(m) }))
+    .filter((k) => k.ch !== ' ' && k.n >= 1).sort((a, b) => b.n - a.n).slice(0, n)
+}

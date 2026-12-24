@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useKb } from '../kbsettings'
 import { chLabel, GLYPH, strokeFor } from '../layout'
 import { listenTyping } from '../input'
 import { advance, encode, nextChar, START, type Cursor } from '../preeti'
 import { useScrollToCurrent } from '../hooks/useScroll'
 import { display } from '../text'
-import { playKey, playWin } from '../sound'
+import { playKey } from '../sound'
 import { buildPassage, CATEGORIES, type TestRecord, type useTestStore } from '../testing'
 import Habre from './Habre'
 import Keyboard from './Keyboard'
@@ -22,7 +23,7 @@ interface Summary {
   misses: { exp: string; got: string; n: number }[]; passed: boolean
 }
 
-export default function TypingTest({ store }: { store: Store }) {
+export default function TypingTest({ store, onPractised }: { store: Store; onPractised: () => void }) {
   const { settings, setSettings, history, add, clear } = store
   const [phase, setPhase] = useState<'setup' | 'run' | 'done'>('setup')
   const [text, setText] = useState('')
@@ -31,7 +32,7 @@ export default function TypingTest({ store }: { store: Store }) {
   const begin = () => { setText(buildPassage(settings.cat, settings.minutes)); setSummary(null); setPhase('run') }
   const finish = (s: Summary) => {
     setSummary(s); setPhase('done')
-    if (s.passed) playWin()
+    onPractised()
     add({ date: Date.now(), minutes: settings.minutes, target: settings.target, net: s.net, gross: s.gross,
       accuracy: s.accuracy, passed: s.passed, cat: settings.cat } satisfies TestRecord)
   }
@@ -166,10 +167,10 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
       s.keys++
       const to = advance(enc, s.cur, ch)
       if (!to) {
-        s.badKeys++; playKey(false)
+        s.badKeys++; playKey(code)
         setWrong(code); setTimeout(() => setWrong(null), 200)
         if (!settings.exam) { force((n) => n + 1); return }
-      } else playKey(true, code)
+      } else playKey(code)
       s.entries.push({ before: s.cur, ok: !!to, exp, typed: ch })
       s.cur = to ?? advance(enc, s.cur, exp)!
       force((n) => n + 1)
@@ -219,11 +220,12 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
   )
 }
 
-const keyName = (ch: string) => (ch === ' ' ? 'space' : ch ? `${display(GLYPH[ch])} (${chLabel(ch)})` : 'unknown Alt code')
+const keyName = (ch: string, english: boolean) => (ch === ' ' ? 'space' : ch ? display(GLYPH[ch]) + (english ? ` (${chLabel(ch)})` : '') : 'unknown Alt code')
 
 /* ---------------- results ---------------- */
 function Done({ s, store, onAgain, onSetup }: { s: Summary; store: Store; onAgain: () => void; onSetup: () => void }) {
   const { settings } = store
+  const { english } = useKb()
   const gap = s.net - settings.target
   // this result is already the last one in the history
   const before = store.history.slice(0, -1)
@@ -247,7 +249,7 @@ function Done({ s, store, onAgain, onSetup }: { s: Summary; store: Store; onAgai
           <div className="misses">
             <h4>Most-missed keys</h4>
             {s.misses.map((m, i) => (
-              <span key={i} className="miss ne">{keyName(m.exp)} <i>← typed</i> {keyName(m.got)} <b>×{m.n}</b></span>))}
+              <span key={i} className="miss ne">{keyName(m.exp, english)} <i>← typed</i> {keyName(m.got, english)} <b>×{m.n}</b></span>))}
             <p className="hint">Revisit the matching lessons in the Learn tab to fix these keys.</p>
           </div>
         )}

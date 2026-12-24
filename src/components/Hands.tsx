@@ -30,7 +30,7 @@ function pose(target: KeyStroke | null): { on: Digit[]; tips: Tips } {
  * Line-drawn hands over the keyboard, in the style of TypingClub: open pencil strokes, no
  * fill. The finger to use is drawn in the theme's finger colour and glides to its key.
  */
-export default memo(function Hands({ target }: { target: KeyStroke | null }) {
+export default memo(function Hands({ target, oneHand }: { target: KeyStroke | null; oneHand?: boolean }) {
   const [tips, setTips] = useState<Tips>(() => pose(target).tips)
   const cur = useRef<Tips>(tips)
 
@@ -52,7 +52,9 @@ export default memo(function Hands({ target }: { target: KeyStroke | null }) {
   }, [target])
 
   // For Alt codes the right hand is on the number pad, so only the left one is drawn.
-  const art = handArt(tips, pose(target).on, !!target?.alt)
+  const on = pose(target).on
+  const alone = oneHand && on.length > 0 && on.every((d) => d[0] === on[0][0])
+  const art = handArt(tips, on, target?.alt ? 'l' : alone ? (on[0][0] as 'l' | 'r') : undefined)
   const rest = art.lines.join(' '), active = art.active.join(' ')
   return (
     <svg className="hands" viewBox={`0 0 ${W} ${H}`} fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

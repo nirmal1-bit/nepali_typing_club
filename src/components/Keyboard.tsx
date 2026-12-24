@@ -8,7 +8,9 @@ import { CHARS, EN_LABEL, FINGER, GLYPH, isLeftHand, type KeyStroke } from '../l
 import { display } from '../text'
 import Hands from './Hands'
 
-interface Props { target: KeyStroke | null; wrong: string | null; onKey?: (code: string) => void }
+interface Props { target: KeyStroke | null; wrong: string | null; onKey?: (code: string) => void; /** print only these characters on the keys */ known?: ReadonlySet<string>; /** always draw the hands, and only the one in use */ oneHand?: boolean }
+/** Symbols for the special keys when English is hidden; the rest are left blank. */
+const SYMBOL: Record<string, string> = { Backspace: '⌫', Tab: '⇥', CapsLock: '⇪', Enter: '↵', ShiftLeft: '⇧', ShiftRight: '⇧', Space: '␣' }
 const PAD = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0']
 
 /** Lamp light on a key, 1 at the next key and 0 beyond 270px. Used by the load-shedding theme. */
@@ -46,8 +48,9 @@ function NumPad({ code }: { code: string }) {
   )
 }
 
-export default memo(function Keyboard({ target, wrong, onKey }: Props) {
+export default memo(function Keyboard({ target, wrong, onKey, known, oneHand }: Props) {
   const kb = useKb()
+  const hands = kb.hands || oneHand
   const theme = kbTheme(kb.theme)
   const pattern = kb.pattern && !!theme.motif
   // the Shift to press is the one on the opposite hand
@@ -58,7 +61,7 @@ export default memo(function Keyboard({ target, wrong, onKey }: Props) {
       const code = (e.target as Element).closest<HTMLElement>('[data-code]')?.dataset.code
       if (code) onKey(code)
     })}>
-      <div className={`kb-wrap lg-${kb.legend} nx-${kb.next} sh-${kb.shape} ${kb.shift ? '' : 'noshift'} ${kb.hands ? 'withhands' : ''} ${onKey ? 'live' : ''}`} data-kb={kb.theme} aria-hidden
+      <div className={`kb-wrap ${kb.english ? `lg-${kb.legend}` : 'noen'} nx-${kb.next} sh-${kb.shape} ${kb.shift ? '' : 'noshift'} ${hands ? 'withhands' : ''} ${onKey ? 'live' : ''}`} data-kb={kb.theme} aria-hidden
         style={{ ...theme.vars, '--size': kb.size === 's' ? 0.82 : 1 } as CSSProperties}>
         {pattern && theme.trim && <div className="k-trim"><Pattern theme={theme} w={834} h={16} /></div>}
         <div className="kb-keys">
@@ -71,14 +74,18 @@ export default memo(function Keyboard({ target, wrong, onKey }: Props) {
               return (
                 <div key={code} className={cls} data-code={code} style={style}>
                   {label
-                    ? <>{code === 'Space' && pattern && <Pattern theme={theme} w={344} h={52} />}<span className="k-label">{label}</span></>
-                    : <><span className="en">{EN_LABEL(code)}</span><Legend ch={CHARS[code][0]} cls="n" /><Legend ch={CHARS[code][1]} cls="s" /></>}
+                    ? <>{code === 'Space' && pattern && <Pattern theme={theme} w={344} h={52} />}{(!known || lit) && <span className="k-label">{kb.english ? label : SYMBOL[code] ?? (lit ? label : '')}</span>}</>
+                    : <>
+                      {kb.english && (!known || CHARS[code].some((c) => known.has(c))) && <span className="en">{EN_LABEL(code)}</span>}
+                      {(!known || known.has(CHARS[code][0])) && <Legend ch={CHARS[code][0]} cls="n" />}
+                      {(!known || known.has(CHARS[code][1])) && <Legend ch={CHARS[code][1]} cls="s" />}
+                    </>}
                 </div>
               )
             })}
           </div>
         ))}
-        {kb.hands && <Hands target={target} />}
+        {hands && <Hands target={target} oneHand={oneHand} />}
         </div>
         {target?.alt && <NumPad code={target.alt} />}
       </div>

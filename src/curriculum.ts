@@ -160,7 +160,7 @@ class Drill {
 }
 
 const GAMES: GameMode[] = ['balloon', 'fall', 'race']
-const GAME_NAME: Record<GameMode, string> = { fall: 'Falling Words', balloon: 'Balloon Pop', race: 'Car Race' }
+const GAME_NAME: Record<GameMode, string> = { fall: 'Orange Picking', balloon: 'Kite Fight', race: 'Road Race' }
 const shown = (us: string[]) => us.map((u) => display(unitText(u))).join(' ')
 
 /** Everything taught before each "Your weak keys" lesson, for building its text later. */
@@ -192,8 +192,8 @@ function build(): Stage[] {
       const mode = GAMES[gameNo++ % 3], d = drill()
       const words = uniq([...(units ? d.words(units, 20) : []), ...d.words(null, 14)])
       const items = mode === 'balloon' && units ? uniq([...units.map((u) => d.token(u)).filter((x) => x !== null), ...words.filter((w) => toKeys(w).length <= 6).slice(0, 10)]) : words
-      add('game', GAME_NAME[mode], mode === 'fall' ? 'Type the falling words before they hit the ground.'
-        : mode === 'balloon' ? 'Pop the balloons before they float away.' : 'Type fast to beat the other cars.',
+      add('game', GAME_NAME[mode], mode === 'fall' ? 'Type the word on each orange to catch it before it hits the ground.'
+        : mode === 'balloon' ? 'Type the word on each kite to cut its string before it flies away.' : 'Type fast to reach the Kathmandu gate first.',
       mode === 'race' ? words.slice(0, 14).join(' ') : '', { game: { mode, items, target: mode === 'race' ? 0 : 14, speed: 7 } })
     }
     const dynamic = () => {
