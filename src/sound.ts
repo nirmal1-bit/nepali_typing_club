@@ -25,17 +25,26 @@ export const soundEnabled = () => mode !== 'off'
 /* ---------------- audio graph ---------------- */
 let ctx: AudioContext | null = null
 let out: GainNode | null = null
+let limiter: DynamicsCompressorNode | null = null
 
 function audio() {
   if (!ctx) {
     ctx = new AudioContext()
+    limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -2
+    limiter.knee.value = 6
+    limiter.ratio.value = 12
+    limiter.attack.value = 0.002
+    limiter.release.value = 0.05
+    limiter.connect(ctx.destination)
+
     out = ctx.createGain()
-    out.gain.value = 0.85
-    out.connect(ctx.destination)
+    out.gain.value = 1.9
+    out.connect(limiter)
     window.addEventListener('keyup', onKeyUp)
   }
   if (ctx.state === 'suspended') void ctx.resume()
-  return { ctx, out: out! }
+  return { ctx, out: out!, limiter: limiter! }
 }
 
 /* ---------------- sample packs ---------------- */
@@ -99,7 +108,7 @@ function onKeyUp(e: KeyboardEvent) {
   if (!pack) return
   const name = e.code === 'Space' ? 'SPACE' : e.code === 'Enter' ? 'ENTER' : e.code === 'Backspace' ? 'BACKSPACE' : 'GENERIC'
   const buf = pack.release[name] ?? pack.release.GENERIC
-  if (buf) play(buf, 0.7)
+  if (buf) play(buf, 0.85)
 }
 
 /* ---------------- synth helpers (fallback) ---------------- */
@@ -117,7 +126,7 @@ function tone(t: number, freq: number, gain: number, decay: number, type: Oscill
 }
 function fallbackClick() {
   const { ctx } = audio()
-  tone(ctx.currentTime, 190, 0.2, 0.05, 'triangle')
+  tone(ctx.currentTime, 190, 0.35, 0.05, 'triangle')
 }
 
 /** Key sound, the same for right and wrong keys: nothing else makes a noise while typing. `code` is KeyboardEvent.code (picks the row / space-bar recording). */
@@ -128,7 +137,7 @@ export function playKey(code = 'KeyF') {
     if (!pack) { void loadPack(mode); fallbackClick() }
     else {
       const buf = pack.press[pressName(code)] ?? pack.press.GENERIC_R4 ?? pack.press.GENERIC_R2
-      if (buf) play(buf, 1)
+      if (buf) play(buf, 1.2)
       down.add(code)
     }
   } catch { /* audio unavailable */ }
@@ -142,9 +151,12 @@ export async function playBadge() {
   if (mode === 'off') return
   const buf = await loadBadge()
   if (!buf) return
-  const { ctx, out } = audio()
+  const { ctx, limiter } = audio()
   const src = ctx.createBufferSource()
   src.buffer = buf
-  src.connect(out)
+  const g = ctx.createGain()
+  g.gain.value = 0.85
+  src.connect(g)
+  g.connect(limiter)
   src.start()
 }
