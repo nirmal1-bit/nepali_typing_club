@@ -20,8 +20,9 @@ export function useProgress() {
       return { ...p, [id]: r }
     })
   }, [])
+  const replace = useCallback((next: Progress) => setProgress(next), [])
   const reset = useCallback(() => setProgress({}), [])
-  return { progress, save, reset }
+  return { progress, save, replace, reset }
 }
 
 export type Theme = 'dark' | 'light'

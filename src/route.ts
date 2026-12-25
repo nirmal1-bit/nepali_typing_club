@@ -1,13 +1,34 @@
 import { useSyncExternalStore } from 'react'
 
-/** The page lives in the address (#lesson=12, #test, #keyboard), so the browser's Back button works. */
-const sub = (f: () => void) => { window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }
-export const useHash = () => useSyncExternalStore(sub, () => location.hash)
+/** Clean path routing (/, /learn, /lesson/1, /test, /profile, /badges, /keyboard). */
+const sub = (f: () => void) => {
+  window.addEventListener('popstate', f)
+  window.addEventListener('hashchange', f)
+  return () => {
+    window.removeEventListener('popstate', f)
+    window.removeEventListener('hashchange', f)
+  }
+}
+
+function currentPath(): string {
+  const h = location.hash
+  if (h) {
+    const m = h.match(/^#lesson=(\d+)$/)
+    if (m) return `/lesson/${m[1]}`
+    if (h === '#learn' || h === '#test' || h === '#profile' || h === '#badges' || h === '#keyboard' || h === '#welcome') {
+      return `/${h.slice(1)}`
+    }
+  }
+  return location.pathname.replace(/\/+$/, '') || '/'
+}
+
+export const useRoute = () => useSyncExternalStore(sub, currentPath)
 
 /** `replace` keeps Back pointing at the course map when moving from one lesson to the next. */
-export function go(hash: string, replace = false) {
-  if (hash === location.hash) return
-  history[replace ? 'replaceState' : 'pushState'](null, '', hash || location.pathname + location.search)
-  window.dispatchEvent(new HashChangeEvent('hashchange'))
+export function go(path: string, replace = false) {
+  const next = path.startsWith('/') ? path : `/${path}`
+  if (next === currentPath() && !location.hash) return
+  history[replace ? 'replaceState' : 'pushState'](null, '', next)
+  window.dispatchEvent(new PopStateEvent('popstate'))
   window.scrollTo(0, 0)
 }

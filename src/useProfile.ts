@@ -23,8 +23,9 @@ export function useProfile(progress: Progress, tests: TestRecord[]) {
   }
   const practised = useCallback((cleanLesson?: string) => setLog((l) => logPractice(l, cleanLesson)), [])
   const rename = useCallback((name: string) => setLog((l) => ({ ...l, name })), [])
+  const replace = useCallback((next: Log) => setLog(next), [])
   const reset = useCallback(() => { setLog((l) => ({ ...begin({}, tests), name: l.name })); setFresh([]) }, [tests])
   const celebrated = useCallback(() => setFresh((f) => f.slice(1)), [])
   const clearFresh = useCallback(() => setFresh([]), [])
-  return { log, fresh, practised, rename, reset, celebrated, clearFresh }
+  return { log, fresh, practised, rename, replace, reset, celebrated, clearFresh }
 }

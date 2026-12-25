@@ -69,7 +69,9 @@ span.prog { display: block; width: 100%; }
 .p-key .ne { font-size: 1.2rem; font-weight: 600; }
 .p-keys .primary { margin-top: auto; }
 .p-safe { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; padding: 20px 28px; }
-.p-safe > div { flex: 1 1 320px; display: flex; flex-direction: column; }
+.p-safe > div:first-child { flex: 1 1 320px; display: flex; flex-direction: column; gap: 2px; }
+.p-safe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.google-cta { gap: 10px; }
 
 /* ---- all badges ---- */
 .badges { padding-top: 20px; }

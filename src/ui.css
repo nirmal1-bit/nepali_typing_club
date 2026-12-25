@@ -13,7 +13,7 @@ main { animation: rise .22s ease-out; }
 .ghost:hover { border-color: var(--dim); background: var(--surf); }
 .ghost kbd { color: var(--dim); }
 .nav .brand { padding: 3px 0 0; line-height: 1.5; }
-@media (max-width: 520px) { .nav { gap: 4px 16px; padding: 0 16px; } .tabs { gap: 16px; } .set-btn { padding: 0 11px; } }
+@media (max-width: 520px) { .nav { gap: 4px 16px; padding: 0 16px; } .tabs { gap: 16px; } .set-btn { padding: 0 11px; } .acct-name { display: none; } }
 
 /* ---- lesson keys ---- */
 .keys { display: flex; flex-wrap: wrap; gap: 16px 12px; }
@@ -72,8 +72,29 @@ main { animation: rise .22s ease-out; }
 .sec .keys { display: grid; grid-template-columns: repeat(auto-fill, 96px); justify-content: space-between; gap: 18px 12px; padding: 18px 8px 34px; animation: rise .2s ease-out; }
 .back { position: fixed; left: 50%; bottom: 26px; z-index: 7; translate: -50% 0; gap: 10px; padding: 8px 22px; font-size: 1rem; animation: rise .18s ease-out; }
 
-/* ---- settings ---- */
-.settings { position: relative; margin-left: auto; }
+/* ---- settings & account ---- */
+.nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.settings { position: relative; }
+.acct { position: relative; }
+.acct-btn { gap: 8px; }
+.acct-btn.in { padding: 0 12px 0 8px; }
+.acct-img, .acct-init { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+.acct-img { object-fit: cover; }
+.acct-init { display: grid; place-items: center; background: var(--acc); color: var(--onacc); font-weight: 600; font-size: .85rem; }
+.acct-img.big, .acct-init.big { width: 38px; height: 38px; font-size: 1rem; }
+.acct-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ok); }
+.sync-dot.busy { background: var(--acc); }
+.sync-dot.err { background: var(--err); }
+.acct-panel { width: min(300px, calc(100vw - 32px)); }
+.acct-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.acct-head > div { min-width: 0; }
+.acct-head b { display: block; font-size: .98rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-head span { display: block; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-sync { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .88rem; }
+.acct-err { position: absolute; right: 0; top: 54px; z-index: 25; width: min(300px, calc(100vw - 32px)); display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--err); border-radius: 10px; background: var(--surf); color: var(--err); font-size: .88rem; box-shadow: 0 10px 24px rgba(0,0,0,.3); animation: rise .16s ease-out; }
+.acct-err button { margin-left: auto; font-size: 1.2rem; line-height: 1; color: var(--dim); padding: 0 4px; }
+.acct-err button:hover { color: var(--ink); }
 .set-btn { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px; border: 1px solid var(--key-edge); border-radius: 8px; background: var(--surf); font-size: .95rem; font-weight: 500; }
 .set-btn:hover { border-color: var(--dim); }
 .set-panel { position: absolute; right: 0; top: 54px; z-index: 20; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow-y: auto; padding: 18px 20px 8px; border: 1px solid var(--key-edge); border-radius: 12px; background: var(--surf); box-shadow: 0 12px 32px rgba(0,0,0,.35); animation: rise .18s ease-out; }

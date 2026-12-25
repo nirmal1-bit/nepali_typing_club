@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { LETTERS, NOTICES, REPORTS } from './course/text/loksewa.ts'
 import { LEVELS } from './course/text/passages.ts'
 import { typeable } from './preeti.ts'
@@ -57,9 +57,8 @@ export function useTestStore() {
   })
   useEffect(() => { localStorage.setItem(HKEY, JSON.stringify(history)) }, [history])
   useEffect(() => { localStorage.setItem(SKEY, JSON.stringify(settings)) }, [settings])
-  return {
-    history, settings, setSettings,
-    add: (r: TestRecord) => setHistory((h) => [...h, r].slice(-50)),
-    clear: () => setHistory([]),
-  }
+  const add = useCallback((r: TestRecord) => setHistory((h) => [...h, r].slice(-50)), [])
+  const replace = useCallback((next: TestRecord[]) => setHistory(next.slice(-50)), [])
+  const clear = useCallback(() => setHistory([]), [])
+  return { history, settings, setSettings, add, replace, clear }
 }

@@ -1,8 +1,17 @@
 // Remembers which Preeti keys the learner gets wrong, for the "Your weak keys" lessons.
 const KEY = 'ntc.keystats.v1'
-type Stats = Record<string, [hits: number, misses: number]>
-let stats: Stats = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { return {} } })()
+export type KeyStats = Record<string, [hits: number, misses: number]>
+let stats: KeyStats = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { return {} } })()
 let timer: ReturnType<typeof setTimeout> | undefined
+
+export function getKeyStats(): KeyStats {
+  return Object.fromEntries(Object.entries(stats).map(([k, [h, m]]) => [k, [h, m]]))
+}
+export function replaceKeyStats(next: KeyStats) {
+  stats = Object.fromEntries(Object.entries(next).map(([k, [h, m]]) => [k, [h, m]]))
+  clearTimeout(timer)
+  localStorage.setItem(KEY, JSON.stringify(stats))
+}
 
 export function recordKey(ch: string, ok: boolean) {
   const [h, m] = stats[ch] ?? [0, 0]

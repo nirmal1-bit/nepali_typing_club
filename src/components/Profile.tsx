@@ -1,11 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { useAuth } from '../auth'
 import { BADGES, type Learner } from '../badges'
 import { LESSONS } from '../curriculum'
 import { missedKeys } from '../misses'
 import { useKb } from '../kbsettings'
 import { chLabel, GLYPH } from '../layout'
 import { dayKey, readCopy, restoreCopy, saveCopy, streak } from '../profile'
+import type { SyncStatus } from '../sync'
 import { display } from '../text'
+import { GoogleMark } from './AccountMenu'
 import BadgeCap, { howFar, Meter, shortDate } from './BadgeCap'
 import Habre from './Habre'
 import { lessonAccess } from './LessonKey'
@@ -13,6 +16,9 @@ import { lessonAccess } from './LessonKey'
 interface Props {
   learner: Learner
   free: boolean
+  syncStatus: SyncStatus
+  syncError: string
+  onSignedOut: () => void
   onRename: (name: string) => void
   onBadges: () => void
   onStart: (id: number) => void
@@ -51,8 +57,9 @@ function Calendar({ days }: { days: Record<string, number> }) {
   )
 }
 
-export default function Profile({ learner, free, onRename, onBadges, onStart }: Props) {
+export default function Profile({ learner, free, syncStatus, syncError, onSignedOut, onRename, onBadges, onStart }: Props) {
   const { english } = useKb()
+  const auth = useAuth()
   const { progress, log } = learner
   const [draft, setDraft] = useState<string | null>(null)
   const [bad, setBad] = useState('')
@@ -133,9 +140,26 @@ export default function Profile({ learner, free, onRename, onBadges, onStart }: 
       </div>
 
       <section className="panel p-safe">
-        <div><h2>Keep your progress safe</h2><span className="dim">It is saved only in this browser. Save a copy to a file now and then.</span>{bad && <span className="fail-t" role="alert">{bad}</span>}</div>
-        <button className="ghost" onClick={saveCopy}>Save a copy</button>
-        <button className="ghost" onClick={() => file.current?.click()}>Load a copy</button>
+        <div>
+          <h2>{auth.user ? 'Synced with Google' : 'Keep your progress safe'}</h2>
+          {auth.user
+            ? <span className="dim">
+                {auth.user.email || auth.user.displayName} · {syncStatus === 'loading' ? 'Loading cloud progress…' : syncStatus === 'saving' ? 'Syncing…' : syncStatus === 'error' ? 'Sync paused' : 'Synced across devices'}
+              </span>
+            : <span className="dim">
+                {auth.enabled
+                  ? 'Sign in with Google to sync your lessons, streaks, and badges across devices — or save a local backup file.'
+                  : 'It is saved only in this browser. Save a copy to a file now and then.'}
+              </span>}
+          {(bad || auth.error || syncError) && <span className="fail-t" role="alert">{bad || auth.error || syncError}</span>}
+        </div>
+        <div className="p-safe-actions">
+          {auth.enabled && (auth.user
+            ? <button className="ghost" disabled={auth.busy} onClick={() => void auth.signOut().then(onSignedOut)}>Sign out</button>
+            : <button className="primary google-cta" disabled={auth.busy} onClick={() => void auth.signIn()}><GoogleMark />{auth.busy ? 'Signing in…' : 'Sign in with Google'}</button>)}
+          <button className="ghost" onClick={saveCopy}>Save a copy</button>
+          <button className="ghost" onClick={() => file.current?.click()}>Load a copy</button>
+        </div>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => void load(e.target.files?.[0])} />
       </section>
     </div>
