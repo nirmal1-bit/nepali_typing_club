@@ -1,11 +1,16 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { course } from './course'
 
 // Nepali text can be shown in Noto (Unicode) or in the real Preeti font. Preeti is not
 // bundled because its licence is unclear: put your copy at public/fonts/preeti.ttf.
 type Mode = 'noto' | 'preeti'
 interface G { mode: Mode; status: 'loading' | 'ready' | 'missing'; toggle: () => void }
 const Ctx = createContext<G>({ mode: 'noto', status: 'missing', toggle: () => {} })
-export const useGlyphs = () => useContext(Ctx)
+/** Preeti's font only makes sense with Preeti's keys: the Romanized course always shows Unicode. */
+export function useGlyphs(): G {
+  const g = useContext(Ctx)
+  return course().id === 'roman' ? { ...g, mode: 'noto' } : g
+}
 const KEY = 'ntc.font'
 
 export function GlyphProvider({ children }: { children: ReactNode }) {

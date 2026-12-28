@@ -1,4 +1,4 @@
-import { LESSONS, STAGES } from './curriculum.ts'
+import { COURSES } from './curriculum.ts'
 import { streak, type Log } from './profile.ts'
 import type { Progress } from './storage.ts'
 import type { TestRecord } from './testing.ts'
@@ -19,13 +19,15 @@ export interface Badge {
 export interface BadgeGroup { id: string; title: string; note: string; badges: Badge[] }
 
 const passed = (l: Learner, keys: string[]) => keys.filter((k) => l.progress[k]?.stars > 0).length
+const { stages: STAGES, lessons: LESSONS } = COURSES.preeti, ROMAN = COURSES.roman
 const keysOf = (...sections: number[]) => sections.flatMap((n) => STAGES[n - 1].lessons.map((x) => x.key))
 const ALL = LESSONS.map((l) => l.key)
-const MOCK = STAGES[20].lessons.filter((l) => l.kind === 'test').map((l) => l.key)
+const ROMAN_ALL = ROMAN.lessons.map((l) => l.key)
+const MOCK = [...STAGES[20].lessons, ...ROMAN.stages[ROMAN.stages.length - 1].lessons].filter((l) => l.kind === 'test').map((l) => l.key)
 const wpm = (l: Learner) => Object.values(l.progress).reduce((a, r) => Math.max(a, r.wpm), 0)
 const three = (l: Learner) => Object.values(l.progress).filter((r) => r.stars === 3).length
 const won = (mode: string) => {
-  const keys = LESSONS.filter((x) => x.game?.mode === mode).map((x) => x.key)
+  const keys = [...LESSONS, ...ROMAN.lessons].filter((x) => x.game?.mode === mode).map((x) => x.key)
   return (l: Learner) => +keys.some((k) => l.progress[k]?.stars === 3)
 }
 const b = (id: string, title: string, ne: string, how: string, wonText: string, goal: number, unit: string, value: Badge['value']): Badge =>
@@ -37,12 +39,14 @@ const days = (id: string, title: string, ne: string, n: number) => b(id, title, 
 
 export const BADGE_GROUPS: BadgeGroup[] = [
   { id: 'course', title: 'Course', note: 'Lessons you have passed', badges: [
-    course('step', 'First step', 'पहिलो पाइला', 'Pass your first lesson', 'You passed your first lesson.', ALL, 1),
+    course('step', 'First step', 'पहिलो पाइला', 'Pass your first lesson', 'You passed your first lesson.', [...ALL, ...ROMAN_ALL], 1),
     course('home', 'Home row', 'घर', 'Finish the Home row section', 'You finished the Home row section.', keysOf(1)),
     course('rows', 'Three rows', 'तीन लाइन', 'Finish the first three sections', 'You know all three letter rows.', keysOf(1, 2, 3)),
     course('shift', 'Shift master', 'सिफ्ट', 'Finish the Shift key section', 'You finished the Shift key section.', keysOf(8)),
-    course('half', 'Halfway', 'आधा बाटो', `Pass ${Math.ceil(ALL.length / 2)} lessons`, 'You are halfway through the course.', ALL, Math.ceil(ALL.length / 2)),
-    course('peak', 'Sagarmatha', 'सगरमाथा', `Pass all ${ALL.length} lessons`, 'You passed every lesson in the course.', ALL),
+    course('half', 'Halfway', 'आधा बाटो', `Pass ${Math.ceil(ALL.length / 2)} Preeti lessons`, 'You are halfway through the Preeti course.', ALL, Math.ceil(ALL.length / 2)),
+    course('peak', 'Sagarmatha', 'सगरमाथा', `Pass all ${ALL.length} Preeti lessons`, 'You passed every lesson in the Preeti course.', ALL),
+    course('sound', 'By ear', 'आवाज', 'Finish the first four Romanized sections', 'You know every Romanized letter.', ROMAN.stages.slice(0, 4).flatMap((s) => s.lessons.map((l) => l.key))),
+    course('fish', 'Machhapuchhre', 'माछापुच्छ्रे', `Pass all ${ROMAN_ALL.length} Romanized lessons`, 'You passed every lesson in the Romanized course.', ROMAN_ALL),
   ] },
   { id: 'speed', title: 'Speed', note: 'Best speed in any lesson', badges: [
     speed('rick', 'Rickshaw', 'रिक्सा', 10), speed('tempo', 'Tempo', 'टेम्पो', 20), speed('bus', 'Microbus', 'माइक्रोबस', 30), speed('plane', 'Aeroplane', 'हवाईजहाज', 45),

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { course, kbd } from '../course'
 import { listenTyping } from '../input'
 import { strokeFor, type KeyStroke } from '../layout'
 import { recordKey } from '../misses'
-import { advance, encode, nextChar, START, strokesDone, type Cursor } from '../preeti'
+import { advance, nextChar, START, strokesDone, type Cursor } from '../preeti'
 import { playKey } from '../sound'
 
 export interface Stamp { idx: number; t: number }
@@ -11,9 +12,9 @@ export interface TypingDone { correct: number; errors: number; ms: number }
 interface S { cur: Cursor; correct: number; errors: number; start: number }
 const ZERO: S = { cur: START, correct: 0, errors: 0, start: 0 }
 
-/** Keystroke engine: a key is accepted only if it continues `text` in Preeti. */
+/** Keystroke engine: a key is accepted only if it continues `text` on the keyboard being learned. */
 export function useTyping(text: string, active: boolean, onDone: (r: TypingDone) => void) {
-  const enc = useMemo(() => encode(text), [text])
+  const enc = useMemo(() => kbd().encode(text), [text])
   const [s, setS] = useState<S>(ZERO)
   const [now, setNow] = useState(0)
   const [wrong, setWrong] = useState<string | null>(null)
@@ -48,12 +49,12 @@ export function useTyping(text: string, active: boolean, onDone: (r: TypingDone)
       if (to) {
         next = { cur: to, correct: c.correct + 1, errors: c.errors, start }
         playKey(code)
-        recordKey(ch, true)
+        recordKey(course().id, ch, true)
         stamps.current.push({ idx: strokesDone(enc, to), t: Date.now() })
       } else {
         next = { ...c, errors: c.errors + 1, start }
         misses.current[exp] = (misses.current[exp] ?? 0) + 1
-        recordKey(exp, false)
+        recordKey(course().id, exp, false)
         playKey(code)
         setWrong(code)
         clearTimeout(timer.current)

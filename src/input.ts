@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { CHARS, fromAlt } from './layout'
 
-// Keyboard events -> Preeti characters, including Windows-style Alt codes:
+// Keyboard events -> the English character of the key, including Windows-style Alt codes for Preeti:
 // hold Alt, type the digits on the number pad, release Alt.
 
 let buf = ''
@@ -10,7 +10,7 @@ const setBuf = (v: string) => { if (v !== buf) { buf = v; subs.forEach((f) => f(
 /** Digits typed so far while Alt is held (for the on-screen number pad). */
 export const useAltBuffer = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => buf)
 
-/** Calls `onChar` for each Preeti character typed. An unknown Alt code arrives as "" so it counts as wrong. */
+/** Calls `onChar` for each key typed. An unknown Alt code arrives as "" so it counts as wrong. */
 export function listenTyping(onChar: (ch: string, code: string) => void): () => void {
   const down = (e: KeyboardEvent) => {
     if (e.key === 'Alt') { e.preventDefault(); if (!e.repeat) setBuf(''); return }

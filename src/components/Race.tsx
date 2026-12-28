@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { lessonById, type Lesson } from '../curriculum'
+import { nextLesson, type Lesson } from '../curriculum'
 import { useTyping } from '../hooks/useTyping'
 import { BUS, ROAD, SCOOTER, TEMPO, TRUCK } from '../scenes'
 import type { Progress, Result } from '../storage'
@@ -47,7 +47,7 @@ export default function Race({ lesson, onSave, onExit, onGoto, progress, free }:
   }, [count])
 
   const restart = () => { t.reset(); setResult(null); setCount(3) }
-  const nextL = lessonById(lesson.id + 1)
+  const nextL = nextLesson(lesson)
   const next = () => (nextL ? onGoto(nextL.id) : onExit())
 
   useEffect(() => {

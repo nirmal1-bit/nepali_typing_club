@@ -1,4 +1,4 @@
-import { strokeFor, type KeyStroke } from './layout.ts'
+import { GLYPH, strokeFor, type KeyStroke } from './layout.ts'
 
 // Unicode Nepali -> Preeti key sequences.
 //   ि is typed before its consonant(s):   कि  = l s
@@ -68,7 +68,6 @@ function variants(keys: string): string[] {
   return set
 }
 
-const cache = new Map<string, string[] | null>()
 function syllable(cons: string, matra: string, signs: string): string[] | null {
   const halant = cons.endsWith('्')
   if (halant) cons = cons.slice(0, -1)
@@ -94,32 +93,83 @@ function syllable(cons: string, matra: string, signs: string): string[] | null {
 
 /** Accepted key sequences for one syllable or symbol, or null if Preeti can't type it. */
 function options(m: RegExpMatchArray): string[] | null {
-  const hit = cache.get(m[0])
-  if (hit !== undefined) return hit
-  let r: string[] | null
-  if (m[1]) r = syllable(m[1], m[2], m[3])
-  else if (m[4]) r = VOWEL[m[4]] ? [VOWEL[m[4]] + [...m[5]].map((x) => SIGN[x]).join('')] : null
-  else r = OTHER[m[6]] ? [OTHER[m[6]]] : null
-  cache.set(m[0], r)
-  return r
+  if (m[1]) return syllable(m[1], m[2], m[3])
+  if (m[4]) return VOWEL[m[4]] ? [VOWEL[m[4]] + [...m[5]].map((x) => SIGN[x]).join('')] : null
+  return OTHER[m[6]] ? [OTHER[m[6]]] : null
 }
 
-/** Parts of `text` that have no Preeti keys (empty when everything can be typed). */
-export const untypeable = (text: string): string[] => [...text.matchAll(SYL)].filter((m) => !options(m)).map((m) => m[0])
-export const typeable = (text: string) => untypeable(text).length === 0
+/** Letters made of several keys, which are taught as units of their own, and what they type. */
+const UNITS: Record<string, string> = {
+  'cf]': 'ओ', 'cf}': 'औ', 'f]': 'ो', 'f}': 'ौ', 'cf': 'आ', '0f': 'ण', 'if': 'ष', 'If': 'क्ष', km: 'फ', em: 'झ', pm: 'ऊ', qm: 'क्र', Qm: 'क्त', 'O{': 'ई', 'P]': 'ऐ',
+}
 
-export function encode(text: string): Encoded {
-  const cl: Cluster[] = []
-  let n = 0
-  for (const m of text.matchAll(SYL)) {
-    const opts = options(m)
-    if (!opts) throw new Error(`No Preeti keys for "${m[0]}" in "${text}"`)
-    cl.push({ s: m[0], keys: opts[0], opts, from: n, to: n + opts[0].length })
-    n += opts[0].length
+/** One way of typing Nepali on the English keys. A key press is named by its English character. */
+export interface Layout {
+  id: CourseId
+  /** what each key types */
+  glyph: Record<string, string>
+  /** what is printed on the key: the same, except for keys that type something invisible or partial */
+  legend: (ch: string) => string
+  /** what a key, or several keys taught together, types */
+  unitText: (u: string) => string
+  encode: (text: string) => Encoded
+  toKeys: (text: string) => string
+  /** Parts of `text` that have no keys (empty when everything can be typed). */
+  untypeable: (text: string) => string[]
+  typeable: (text: string) => boolean
+  /** Every key and key combination needed to type `text`. */
+  needs: (text: string) => Set<string>
+}
+export type CourseId = 'preeti' | 'roman'
+
+interface Rules {
+  id: CourseId
+  glyph: Record<string, string>
+  legends: Record<string, string>
+  /** units of several keys -> what they type */
+  units: Record<string, string>
+  /** splits text into syllables and symbols */
+  syl: RegExp
+  options: (m: RegExpMatchArray) => string[] | null
+}
+export function makeLayout({ id, glyph, legends, units, syl, options }: Rules): Layout {
+  const cache = new Map<string, string[] | null>()
+  const opts = (m: RegExpMatchArray) => {
+    let r = cache.get(m[0])
+    if (r === undefined) cache.set(m[0], (r = options(m)))
+    return r
   }
-  return { text, cl, total: n }
+  const untypeable = (text: string) => [...text.matchAll(syl)].filter((m) => !opts(m)).map((m) => m[0])
+  const encode = (text: string): Encoded => {
+    const cl: Cluster[] = []
+    let n = 0
+    for (const m of text.matchAll(syl)) {
+      const o = opts(m)
+      if (!o) throw new Error(`No ${id} keys for "${m[0]}" in "${text}"`)
+      cl.push({ s: m[0], keys: o[0], opts: o, from: n, to: n + o[0].length })
+      n += o[0].length
+    }
+    return { text, cl, total: n }
+  }
+  const combos = Object.keys(units)
+  return {
+    id, glyph, encode, untypeable,
+    legend: (ch) => legends[ch] ?? glyph[ch] ?? ch,
+    unitText: (u) => units[u] ?? (id === 'preeti' && u === '«' ? 'ट्र' : glyph[u] ?? u),
+    toKeys: (text) => encode(text).cl.map((c) => c.keys).join(''),
+    typeable: (text) => untypeable(text).length === 0,
+    needs: (text) => {
+      const out = new Set<string>()
+      for (const { keys } of encode(text).cl) {
+        for (const ch of keys) if (ch !== ' ') out.add(ch)
+        for (const c of combos) if (keys.includes(c)) out.add(c)
+      }
+      return out
+    },
+  }
 }
-export const toKeys = (text: string) => encode(text).cl.map((c) => c.keys).join('')
+// the font draws only the tail of फ on the M key
+export const PREETI = makeLayout({ id: 'preeti', glyph: GLYPH, legends: { m: '+फ' }, units: UNITS, syl: SYL, options })
 
 /* ---------------- typing cursor ---------------- */
 export interface Cursor { ci: number; typed: string }
@@ -145,17 +195,4 @@ export function nextStroke(enc: Encoded, c: Cursor): KeyStroke | null {
 export function strokesDone(enc: Encoded, c: Cursor): number {
   const cl = enc.cl[c.ci]
   return cl ? Math.min(cl.from + c.typed.length, cl.to - (c.typed ? 1 : 0)) : enc.total
-}
-
-/* ---------------- what a text requires ---------------- */
-/** Letters made of several keys, which are taught as units of their own. */
-export const COMBOS = ['cf]', 'cf}', 'f]', 'f}', 'cf', '0f', 'if', 'If', 'km', 'em', 'pm', 'qm', 'Qm', 'O{', 'P]']
-/** Every key and key combination needed to type `text`. */
-export function needs(text: string): Set<string> {
-  const out = new Set<string>()
-  for (const { keys } of encode(text).cl) {
-    for (const ch of keys) if (ch !== ' ') out.add(ch)
-    for (const c of COMBOS) if (keys.includes(c)) out.add(c)
-  }
-  return out
 }

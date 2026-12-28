@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { lessonById, lessonText, type Lesson } from '../curriculum'
+import { COURSES, nextLesson, type Lesson } from '../curriculum'
 import { useScrollToCurrent } from '../hooks/useScroll'
 import { scoreStars, useTyping } from '../hooks/useTyping'
 import type { Progress, Result } from '../storage'
@@ -30,6 +30,21 @@ function unitTip(units: string[], english: boolean) {
   return ''
 }
 
+const ROMAN_TIPS: Record<string, [say: string, keys: string]> = {
+  k: ['Every letter already has its अ sound, so क is just', 'k'],
+  a: ['A sign is typed after its letter, and it is the same on every letter: का is', 'ka'],
+  i: ['ि is typed after its letter, the way you say it: कि is', 'ki'],
+  '/': ['् joins the letters around it: स्त is', 's/t'],
+  '/r': ['र under a letter comes second: प्र is', 'p/r'],
+  'r/=': ['The joiner key (=) keeps र् in front of य: र्\u200dय is', 'r/=y'],
+}
+function romanTip(units: string[], keyName: (ch: string) => string) {
+  const u = units.find((x) => ROMAN_TIPS[x])
+  if (!u) return ''
+  const [say, keys] = ROMAN_TIPS[u]
+  return `${say} ${[...keys].map(keyName).join(' then ')}.${units.includes('/+') ? ' Shift + = stops letters joining: श्रीमान्\u200cको.' : ''}`
+}
+
 /** New letters start with a warm-up on big keys, then the lesson itself. */
 export default function TypingLesson(p: Props) {
   const [pre, setPre] = useState(p.lesson.kind === 'new')
@@ -40,7 +55,7 @@ export default function TypingLesson(p: Props) {
 
 function TextLesson({ lesson, onSave, onExit, onGoto, progress, free, onKeys }: Props & { onKeys?: () => void }) {
   const [result, setResult] = useState<(Result & ReturnType<typeof outcome>) | null>(null)
-  const [text, setText] = useState(() => lessonText(lesson))
+  const [text, setText] = useState(() => COURSES[lesson.course].text(lesson))
   const intro = lesson.kind === 'new' || lesson.kind === 'tip'
   const t = useTyping(text, !result, (r) => {
     const wpm = Math.round(r.correct / 5 / Math.max(r.ms / 60000, 1 / 600))
@@ -51,8 +66,8 @@ function TextLesson({ lesson, onSave, onExit, onGoto, progress, free, onKeys }: 
     setResult({ ...res, ...change })
   })
 
-  const restart = () => { t.reset(); setResult(null); setText(lessonText(lesson)) }
-  const nextL = lessonById(lesson.id + 1)
+  const restart = () => { t.reset(); setResult(null); setText(COURSES[lesson.course].text(lesson)) }
+  const nextL = nextLesson(lesson)
   const next = () => (nextL ? onGoto(nextL.id) : onExit())
 
   useEffect(() => {
@@ -68,7 +83,7 @@ function TextLesson({ lesson, onSave, onExit, onGoto, progress, free, onKeys }: 
   const box = useRef<HTMLDivElement>(null)
   useScrollToCurrent(box, t.ci, false)
   const pct = Math.round((t.idx / t.enc.total) * 100)
-  const f = lesson.units
+  const f = lesson.kind === 'new' ? lesson.units : undefined
   // texts that would need a third line scroll inside two; an Alt code's label is as wide as several keys
   const long = t.enc.cl.reduce((n, c) => n + [...c.keys].reduce((k, ch) => k + (strokeFor(ch).alt ? 5 : 1), 0), 0) > 56
 
@@ -84,7 +99,7 @@ function TextLesson({ lesson, onSave, onExit, onGoto, progress, free, onKeys }: 
       <div className="stage-text">
         <div className="with-coach">
           <div className="lesson-words">
-            <p className="lead">{f ? unitTip(f, english) : english ? lesson.desc : lesson.desc.replace(/finger on ([FJ])\b/, (_, k) => `finger on ${neLabel(CHARS['Key' + k][0])}`)}</p>
+            <p className="lead">{f ? (lesson.course === 'roman' ? romanTip(f, keyName) : unitTip(f, english)) : english ? lesson.desc : lesson.desc.replace(/finger on ([FJ])\b/, (_, k) => `finger on ${neLabel(CHARS['Key' + k][0])}`)}</p>
             <div className={`paper ne ${long ? 'mid' : ''}`} ref={box}><Clusters enc={t.enc} ci={t.ci} err={!!t.wrong} keys stamps={t.stamps} startedAt={t.start} /></div>
           </div>
           <Coach correct={t.correct} errors={t.errors} wpm={t.wpm} goal={lesson.goalWpm} progress={pct / 100} active={!result} />

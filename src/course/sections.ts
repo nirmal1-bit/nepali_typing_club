@@ -2,12 +2,28 @@
 // real text broken up by common patterns and tricky words, numbers, symbols and passages.
 // A unit is the Preeti characters typed for one new key ("s"), letter ("km" = फ) or Alt code ("ª" = ङ).
 
-interface Base { title: string; ne: string; desc: string; count: number; goal: [number, number] }
+interface Base { title: string; ne: string; desc: string; count: number; goal: [number, number]; /** use only this many of each set of passages or documents */ take?: number }
 export type SectionDef = Base & (
   | { type: 'keys'; pairs: string[][]; hands?: boolean; travel?: string[]; tips?: number[] }
   | { type: 'level' | 'pattern' | 'tricky'; n: number }
   | { type: 'passages' | 'loksewa' }
+  | { type: 'plan'; plan: Step[] }
 )
+/** One lesson, or several, of a section that is written out by hand (the Romanized course). */
+export type Step =
+  | [kind: 'unit', label: string, sub: string]
+  /** meet new units, on their own or in the given text */
+  | [kind: 'learn', units: string[], text?: string]
+  /** practise everything learned since the last mix */
+  | [kind: 'mix']
+  | [kind: 'text', as: 'pattern' | 'review', title: string, desc: string, text: string, keys: string[]]
+  /** every joined form these letters make with the letters learned so far; `units` are the ones with a new look */
+  | [kind: 'joins', letters: string, units: string[]]
+  | [kind: 'words', title?: string]
+  | [kind: 'sentences', n: number]
+  | [kind: 'pattern' | 'tricky', list: number, n: number]
+  | [kind: 'tip', n: number]
+  | [kind: 'weak' | 'test' | 'game']
 
 export const SECTIONS: SectionDef[] = [
   { type: 'keys', title: 'Home row', ne: 'बीचको लाइन', count: 26, goal: [3, 10], hands: true, desc: 'Rest your fingers on A S D F and J K L ; and learn the letters under them.',

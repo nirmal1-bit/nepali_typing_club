@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
-import { LESSONS, type Lesson } from '../curriculum'
+import type { Lesson } from '../curriculum'
 import type { Progress } from '../storage'
 import { display } from '../text'
 
 export type KeyState = 'done' | 'cur' | 'open' | 'lock'
 
 /** Whether a lesson has been passed, is next, is open, or is still locked. */
-export function lessonAccess(progress: Progress, free: boolean) {
-  const passed = (id: number) => (progress[LESSONS[id - 1].key]?.stars ?? 0) > 0
+export function lessonAccess(lessons: Lesson[], progress: Progress, free: boolean) {
+  const passed = (id: number) => (progress[lessons[id - 1].key]?.stars ?? 0) > 0
   const open = (id: number) => free || id === 1 || passed(id) || passed(id - 1)
-  const cont = LESSONS.find((l) => !passed(l.id)) ?? LESSONS[LESSONS.length - 1]
+  const cont = lessons.find((l) => !passed(l.id)) ?? lessons[lessons.length - 1]
   const state = (id: number): KeyState => (passed(id) ? 'done' : id === cont.id ? 'cur' : open(id) ? 'open' : 'lock')
   /** the lesson that leads to a locked one */
   const wayTo = (id: number) => { let i = id; while (!open(i)) i--; return i }
@@ -65,7 +65,9 @@ interface Props {
 /** A lesson drawn as a keyboard key: pressed in once passed, lit when next, with a lock until its turn. */
 export default function LessonKey({ id, lesson: l, state, stars = 0, fresh, shake, onPress, children }: Props) {
   const text = face(l), ne = /[\u0900-\u097f]/.test(text)
-  const size = text.length > 9 ? 'xs' : text.length > 5 || !ne ? 'sm' : ''
+  // a row of single letters is sized by how many there are: signs and joins add characters, not width
+  const parts = text.split(' '), letters = ne && parts.every((x) => /^(?:[\u0905-\u0939\u25cc]\u094d[\u200c\u200d]?)*[\u0905-\u0939\u25cc]?[\u093e-\u094c\u0901-\u0903]*$/.test(x))
+  const size = letters ? (parts.length > 4 ? 'xs' : parts.length > 2 ? 'sm' : '') : text.length > 9 ? 'xs' : text.length > 5 || !ne ? 'sm' : ''
   const label = state === 'done' ? `${stars} stars` : state === 'cur' ? 'start' : state === 'lock' ? 'locked' : 'not done'
   return (
     <span className="lk-wrap" id={id}>

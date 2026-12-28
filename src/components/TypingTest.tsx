@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { course, kbd, useCourse } from '../course'
 import { useKb } from '../kbsettings'
-import { chLabel, GLYPH, strokeFor } from '../layout'
+import { chLabel, strokeFor } from '../layout'
 import { listenTyping } from '../input'
-import { advance, encode, nextChar, START, type Cursor } from '../preeti'
+import { advance, nextChar, START, type Cursor } from '../preeti'
 import { useScrollToCurrent } from '../hooks/useScroll'
 import { display } from '../text'
 import { playKey } from '../sound'
@@ -13,6 +14,7 @@ import NextKey from './NextKey'
 import { Switch } from './Settings'
 import Clusters from './Clusters'
 import Coach from './Coach'
+import CourseSwitch from './CourseSwitch'
 
 type Store = ReturnType<typeof useTestStore>
 
@@ -24,17 +26,20 @@ interface Summary {
 }
 
 export default function TypingTest({ store, onPractised }: { store: Store; onPractised: () => void }) {
-  const { settings, setSettings, history, add, clear } = store
+  const { settings, setSettings, add, replace } = store
+  const now = useCourse(), roman = now.id === 'roman'
+  const mine = (r: TestRecord) => (r.course === 'roman') === roman
+  const history = store.history.filter(mine)
   const [phase, setPhase] = useState<'setup' | 'run' | 'done'>('setup')
   const [text, setText] = useState('')
   const [summary, setSummary] = useState<Summary | null>(null)
 
-  const begin = () => { setText(buildPassage(settings.cat, settings.minutes)); setSummary(null); setPhase('run') }
+  const begin = () => { setText(buildPassage(settings.cat, settings.minutes, now.id)); setSummary(null); setPhase('run') }
   const finish = (s: Summary) => {
     setSummary(s); setPhase('done')
     onPractised()
     add({ date: Date.now(), minutes: settings.minutes, target: settings.target, net: s.net, gross: s.gross,
-      accuracy: s.accuracy, passed: s.passed, cat: settings.cat } satisfies TestRecord)
+      accuracy: s.accuracy, passed: s.passed, cat: settings.cat, ...(roman && { course: 'roman' as const }) } satisfies TestRecord)
   }
 
   if (phase === 'run') return <Run key={text} text={text} store={store} onFinish={finish} onCancel={() => setPhase('setup')} />
@@ -47,6 +52,10 @@ export default function TypingTest({ store, onPractised }: { store: Store; onPra
       <h1 className="ne">टाइपिङ परीक्षा</h1>
       <div className="setup">
         <div className="setup-form">
+          <section>
+            <h2>Keyboard</h2>
+            <CourseSwitch />
+          </section>
           <section>
             <h2>How long</h2>
             <div className="choices four">{[1, 2, 5, 10].map((m) => (
@@ -89,8 +98,8 @@ export default function TypingTest({ store, onPractised }: { store: Store; onPra
 
       {history.length > 0 && (
         <section className="history">
-          <header><h2>Your results</h2><span>Best net: <b>{best} WPM</b></span>
-            <button className="ghost" onClick={() => confirm('Clear test history?') && clear()}>Clear</button></header>
+          <header><h2>Your {now.name} results</h2><span>Best net: <b>{best} WPM</b></span>
+            <button className="ghost" onClick={() => confirm(`Clear your ${now.name} test results?`) && replace(store.history.filter((r) => !mine(r)))}>Clear</button></header>
           <div className="hrows">
             {[...history].reverse().slice(0, 10).map((r) => (
               <div className="hrow" key={r.date}>
@@ -116,7 +125,7 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
   const [now, setNow] = useState(0)
   const [wrong, setWrong] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
-  const enc = useMemo(() => encode(text), [text])
+  const enc = useMemo(() => kbd().encode(text), [text])
 
   const summarize = (): Summary => {
     const s = st.current
@@ -197,7 +206,7 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
     <div className="lesson">
       <div className="lesson-top">
         <button className="ghost" onClick={onCancel}>← Quit <kbd>Esc</kbd></button>
-        <div className="lesson-title"><small>{settings.exam ? 'Exam mode' : 'Strict practice'} · target {settings.target} WPM</small><h2>Typing Test</h2></div>
+        <div className="lesson-title"><small>{settings.exam ? 'Exam mode' : 'Strict practice'} · target {settings.target} WPM</small><h2>Typing Test ({course().name})</h2></div>
         <div className={`clock ${left <= 10 && s.start ? 'low' : ''}`}>{mm}:{ss}</div>
       </div>
       <div className="bar"><div style={{ width: `${((total - left) / total) * 100}%` }} /></div>
@@ -220,7 +229,7 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
   )
 }
 
-const keyName = (ch: string, english: boolean) => (ch === ' ' ? 'space' : ch ? display(GLYPH[ch]) + (english ? ` (${chLabel(ch)})` : '') : 'unknown Alt code')
+const keyName = (ch: string, english: boolean) => (ch === ' ' ? 'space' : ch ? display(kbd().legend(ch)) + (english ? ` (${chLabel(ch)})` : '') : 'unknown Alt code')
 
 /* ---------------- results ---------------- */
 function Done({ s, store, onAgain, onSetup }: { s: Summary; store: Store; onAgain: () => void; onSetup: () => void }) {
@@ -228,7 +237,8 @@ function Done({ s, store, onAgain, onSetup }: { s: Summary; store: Store; onAgai
   const { english } = useKb()
   const gap = s.net - settings.target
   // this result is already the last one in the history
-  const before = store.history.slice(0, -1)
+  const last = store.history.at(-1)
+  const before = store.history.slice(0, -1).filter((r) => r.course === last?.course)
   const record = before.length > 0 && s.net > Math.max(...before.map((r) => r.net))
   return (
     <div className="ttest">

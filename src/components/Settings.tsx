@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toggleCoach, useCoachOn } from '../coach'
+import { useCourse } from '../course'
 import { useGlyphs } from '../glyphs'
 import { setKb, useKb } from '../kbsettings'
 import { useShowKeys } from '../showkeys'
@@ -34,7 +35,7 @@ function Pick({ label, value, options, onPick }: { label: string; value: string;
 export default function Settings({ theme, onTheme, sound, onSound, free, onFree, onKeyboard, onReset }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null)
-  const font = useGlyphs(), keys = useShowKeys(), coach = useCoachOn(), { english } = useKb()
+  const font = useGlyphs(), keys = useShowKeys(), coach = useCoachOn(), course = useCourse(), { english } = useKb()
 
   useEffect(() => {
     if (!open) return
@@ -61,10 +62,10 @@ export default function Settings({ theme, onTheme, sound, onSound, free, onFree,
         <div className="set-panel" role="dialog" aria-label="Settings">
           <h2>Settings</h2>
           <Row title="Theme" note="Dark or light"><Pick label="Theme" value={theme} options={[['dark', 'Dark'], ['light', 'Light']]} onPick={onTheme} /></Row>
-          <Row title="Nepali font" note={font.status === 'missing' ? 'Preeti file not found' : 'How letters look'}>
+          {course.id === 'preeti' && <Row title="Nepali font" note={font.status === 'missing' ? 'Preeti file not found' : 'How letters look'}>
             <Pick label="Nepali font" value={font.mode} options={[['noto', 'Noto'], ['preeti', 'Preeti']]} onPick={font.toggle} />
-          </Row>
-          <Row title="Nepali only" note="Hide all English letters"><Switch on={!english} label="Nepali only" onFlip={() => setKb({ english: !english })} /></Row>
+          </Row>}
+          <Row title="Nepali only" note={`Hide English letters in ${course.name}`}><Switch on={!english} label="Nepali only" onFlip={() => setKb({ english: !english })} /></Row>
           {english && <Row title="English keys" note="Shown under each word"><Switch on={keys.on} label="English keys" onFlip={keys.toggle} /></Row>}
           <Row title="Habre" note="Reacts while you type"><Switch on={coach} label="Habre" onFlip={toggleCoach} /></Row>
           <Row title="Key sound" note="Real switch recordings">

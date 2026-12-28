@@ -1,4 +1,4 @@
-import { LESSONS, type Lesson } from '../curriculum'
+import { COURSES, nextLesson, type Lesson } from '../curriculum'
 import type { Progress } from '../storage'
 import Habre from './Habre'
 import LessonKey, { lessonAccess, Stars } from './LessonKey'
@@ -6,7 +6,7 @@ import Ne from './Ne'
 
 /** What a result changed: worked out before it is saved. */
 export function outcome(progress: Progress, free: boolean, lesson: Lesson, r: { stars: number; wpm: number }) {
-  const old = progress[lesson.key], next = LESSONS[lesson.id]
+  const old = progress[lesson.key], next = nextLesson(lesson)
   return {
     /** faster than ever before, with at least as many stars */
     record: !!old?.stars && r.stars >= old.stars && r.wpm > old.wpm,
@@ -34,9 +34,9 @@ interface Props {
 
 export default function ResultModal({ lesson, progress, free, stars, record, unlocked, stats, failHint, missed, note, onRetry, onExit, onGoto }: Props) {
   const passed = stars > 0
-  const next = LESSONS[lesson.id]
-  const { state } = lessonAccess(progress, free)
-  const from = Math.max(0, Math.min(lesson.id - 3, LESSONS.length - 6))
+  const { lessons } = COURSES[lesson.course], next = nextLesson(lesson)
+  const { state } = lessonAccess(lessons, progress, free)
+  const from = Math.max(0, Math.min(lesson.id - 3, lessons.length - 6))
   const hint = passed ? note : failHint
   return (
     <div className="modal score" role="dialog" aria-label="Lesson result">
@@ -58,7 +58,7 @@ export default function ResultModal({ lesson, progress, free, stars, record, unl
       <section className="score-keys">
         <h4>{!passed ? (next && state(next.id) === 'lock' ? 'Pass this one to unlock the next key' : 'Try this key again') : unlocked ? 'A new key is unlocked' : 'Your keys'}</h4>
         <div className="keys">
-          {LESSONS.slice(from, from + 6).map((l) => {
+          {lessons.slice(from, from + 6).map((l) => {
             const st = state(l.id)
             const go = l.id === lesson.id ? onRetry : st === 'lock' ? undefined : () => onGoto(l.id)
             return <LessonKey key={l.id} lesson={l} state={st} stars={progress[l.key]?.stars} fresh={unlocked && l.id === lesson.id + 1} onPress={go} />

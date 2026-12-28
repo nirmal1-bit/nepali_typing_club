@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LETTERS, NOTICES, REPORTS } from './course/text/loksewa.ts'
 import { LEVELS } from './course/text/passages.ts'
-import { typeable } from './preeti.ts'
+import { COURSES } from './curriculum.ts'
+import type { CourseId } from './preeti.ts'
 import { ADMIN_WORDS, OFFICE_SENTENCES, SENTENCES, WORDS } from './words.ts'
 
 export type Category = 'office' | 'general' | 'words' | 'mixed'
@@ -12,10 +13,9 @@ export const CATEGORIES: { id: Category; label: string; desc: string }[] = [
   { id: 'mixed', label: 'Mixed', desc: 'Everything shuffled together' },
 ]
 
-const ok = (a: string[]) => a.filter(typeable)
-const OFFICE = ok([...OFFICE_SENTENCES, ...[...LETTERS, ...NOTICES, ...REPORTS].map((x) => x.text)])
-const GENERAL = ok([...SENTENCES, ...LEVELS.flatMap((l) => l.items.map((x) => x.text))])
-const ALLW = ok([...WORDS, ...ADMIN_WORDS])
+const OFFICE = [...OFFICE_SENTENCES, ...[...LETTERS, ...NOTICES, ...REPORTS].map((x) => x.text)]
+const GENERAL = [...SENTENCES, ...LEVELS.flatMap((l) => l.items.map((x) => x.text))]
+const ALLW = [...WORDS, ...ADMIN_WORDS]
 const shuffle = <T,>(a: T[]): T[] => {
   const b = [...a]
   for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] }
@@ -23,7 +23,7 @@ const shuffle = <T,>(a: T[]): T[] => {
 }
 
 /** Build a passage long enough that a fast typist can't finish it in the time. */
-export function buildPassage(cat: Category, minutes: number): string {
+export function buildPassage(cat: Category, minutes: number, course: CourseId): string {
   const need = minutes * 420 // ~ code units, generous
   const pools: Record<Category, string[]> = {
     office: OFFICE, general: GENERAL, words: ALLW, mixed: [...OFFICE, ...GENERAL, ...ALLW.slice(0, 80)],
@@ -32,7 +32,7 @@ export function buildPassage(cat: Category, minutes: number): string {
   const out: string[] = []
   let len = 0
   while (len < need) {
-    for (const p of shuffle(pools[cat])) {
+    for (const p of shuffle(pools[cat].filter(COURSES[course].kb.typeable))) {
       out.push(p); len += p.length + 1
       if (len >= need) break
     }
@@ -42,6 +42,8 @@ export function buildPassage(cat: Category, minutes: number): string {
 
 export interface TestRecord {
   date: number; minutes: number; target: number; net: number; gross: number; accuracy: number; passed: boolean; cat: Category
+  /** only set for the Romanized keyboard; older results are all Preeti */
+  course?: 'roman'
 }
 export interface TestSettings { minutes: number; target: number; cat: Category; exam: boolean; hints: boolean }
 

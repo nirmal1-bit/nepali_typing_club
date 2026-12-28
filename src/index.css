@@ -234,6 +234,7 @@ main:has(> .pre) { padding-bottom: 0; }
 .lg-en .key .n.preeti { font-size: calc(20 * var(--u)); line-height: 1.15; }
 .noen .key .n { font-size: calc(30 * var(--u)); line-height: 1.3; } .noen .key .n.preeti { font-size: calc(37 * var(--u)); line-height: 1.1; }
 .noen .key .s { font-size: calc(18 * var(--u)); line-height: 1.3; } .noen .key .s.preeti { font-size: calc(23 * var(--u)); line-height: 1.1; }
+.kb .key .n.wide, .kb .key .s.wide { font-size: calc(12 * var(--u)); line-height: 1.8; }
 .noen .key.mod { font-size: calc(20 * var(--u)); }
 .kb-wrap:not(.withhands) .key.home::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 16px; margin-left: -8px; border-bottom: 2px solid var(--k-ink); }
 .key.mod { display: grid; place-items: center; font: 400 calc(14 * var(--u))/1.5 var(--mono); background: var(--k-mod); color: var(--k-modink); }

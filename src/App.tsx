@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './auth'
 import AccountMenu from './components/AccountMenu'
 import BadgeEarned from './components/BadgeEarned'
 import Badges from './components/Badges'
+import CheatSheet from './components/CheatSheet'
 import FallGame from './components/FallGame'
 import Home from './components/Home'
 import KeyboardSettings from './components/KeyboardSettings'
@@ -12,7 +13,8 @@ import Race from './components/Race'
 import Settings from './components/Settings'
 import TypingLesson from './components/TypingLesson'
 import TypingTest from './components/TypingTest'
-import { lessonById } from './curriculum'
+import { chooseCourse, lessonAt, lessonPath, useCourse } from './course'
+import type { Lesson } from './curriculum'
 import { resetKeyStats } from './misses'
 import { GlyphProvider } from './glyphs'
 import { go, useRoute } from './route'
@@ -48,11 +50,14 @@ function Shell() {
   )
   const learner = { progress, tests: testStore.history, log: profile.log }
   const route = useRoute()
-  const lesson = lessonById(Number(route.match(/^\/lesson\/(\d+)$/)?.[1]) || 0)
-  const [last, setLast] = useState<number | null>(null)
+  const course = useCourse()
+  const at = lessonAt(route)
+  const lesson = at ? course.lessons[at.id - 1] : undefined
+  useEffect(() => { if (lesson) chooseCourse(lesson.course) }, [lesson])
+  const [last, setLast] = useState<Lesson | null>(null)
   const [snd, setSnd] = useState(getSoundMode())
   useEffect(() => { preloadSounds() }, [])
-  if (lesson && lesson.id !== last) setLast(lesson.id)
+  if (lesson && lesson !== last) setLast(lesson)
 
   const hasAccountOrGuest = Boolean(user) || guest
 
@@ -78,8 +83,8 @@ function Shell() {
       localStorage.setItem(GUEST_KEY, '1')
       setGuest(true)
     }
-    go(`/lesson/${id}`)
-  }, [user])
+    go(lessonPath(course.id, id))
+  }, [user, course.id])
 
   const toLearn = useCallback(() => {
     if (user) go('/learn')
@@ -88,12 +93,12 @@ function Shell() {
 
   const common = {
     onSave: (id: number, r: Result, clean?: boolean) => {
-      const { key } = lessonById(id)!
+      const { key } = course.lessons[id - 1]
       save(key, r)
       profile.practised(clean && r.stars > 0 ? key : undefined)
     },
     onExit: () => go('/learn'),
-    onGoto: (id: number) => go(`/lesson/${id}`, true),
+    onGoto: (id: number) => go(lessonPath(course.id, id), true),
     progress,
     free,
   }
@@ -101,10 +106,10 @@ function Shell() {
 
   const showLanding = route === '/welcome' || (route === '/' && !hasAccountOrGuest)
 
-  let page = 'learn', body = <Home progress={progress} free={free} last={last} onStart={start} />
+  let page = 'learn', body = <Home progress={progress} free={free} last={last?.course === course.id ? last.id : null} onStart={start} />
   if (route === '/' && hasAccountOrGuest) {
     page = 'learn'
-    body = <Home progress={progress} free={free} last={last} onStart={start} />
+    body = <Home progress={progress} free={free} last={last?.course === course.id ? last.id : null} onStart={start} />
   } else if (showLanding) {
     page = 'welcome'
     body = (
@@ -128,10 +133,13 @@ function Shell() {
   } else if (route === '/keyboard') {
     page = 'keys'
     body = <KeyboardSettings sound={snd} onSound={pickSound} />
+  } else if (route === '/cheat-sheet') {
+    page = 'cheat'
+    body = <CheatSheet />
   } else if (lesson) {
-    page = `lesson${lesson.id}`
+    page = `${course.id}${lesson.id}`
     const View = lesson.game?.mode === 'race' ? Race : lesson.game ? FallGame : TypingLesson
-    body = <View key={lesson.id} lesson={lesson} {...common} />
+    body = <View key={lesson.key} lesson={lesson} {...common} />
   }
 
   // a new badge is celebrated a moment after the score appears, or as soon as the learner moves on
@@ -154,6 +162,7 @@ function Shell() {
         <nav className="tabs">
           <button className={lesson || page === 'learn' ? 'on' : ''} onClick={toLearn}>Learn</button>
           <button className={page === 'test' ? 'on' : ''} onClick={() => go('/test')}>Typing test</button>
+          <button className={page === 'cheat' ? 'on' : ''} onClick={() => go('/cheat-sheet')}>Cheat sheet</button>
           <button className={page === 'profile' || page === 'badges' ? 'on' : ''} onClick={() => go('/profile')}>Profile</button>
         </nav>
         <div className="nav-right">
@@ -161,7 +170,7 @@ function Shell() {
           <Settings theme={theme} onTheme={toggle} sound={snd} onSound={pickSound} free={free} onFree={toggleFree} onKeyboard={() => go('/keyboard')} onReset={() => { sync.flushNext(); reset(); profile.reset(); resetKeyStats() }} />
         </div>
       </header>}
-      {!moved && <main key={page} className={lesson?.game ? 'full' : undefined}>{body}</main>}
+      {!moved && <main key={page === 'learn' ? page : `${course.id} ${page}`} className={lesson?.game ? 'full' : undefined}>{body}</main>}
       {badge && (due || moved) && <BadgeEarned badge={badge} has={profile.log.badges} onClose={profile.celebrated} onAll={() => { profile.clearFresh(); go('/badges') }} />}
     </>
   )

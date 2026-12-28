@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-/** Clean path routing (/, /learn, /lesson/1, /test, /profile, /badges, /keyboard). */
-const sub = (f: () => void) => {
+/** Clean path routing (/, /learn, /lesson/1, /roman/lesson/1, /test, /profile, /badges, /keyboard, /cheat-sheet). */
+export const onRoute = (f: () => void) => {
   window.addEventListener('popstate', f)
   window.addEventListener('hashchange', f)
   return () => {
@@ -10,7 +10,7 @@ const sub = (f: () => void) => {
   }
 }
 
-function currentPath(): string {
+export function currentPath(): string {
   const h = location.hash
   if (h) {
     const m = h.match(/^#lesson=(\d+)$/)
@@ -22,7 +22,7 @@ function currentPath(): string {
   return location.pathname.replace(/\/+$/, '') || '/'
 }
 
-export const useRoute = () => useSyncExternalStore(sub, currentPath)
+export const useRoute = () => useSyncExternalStore(onRoute, currentPath)
 
 /** `replace` keeps Back pointing at the course map when moving from one lesson to the next. */
 export function go(path: string, replace = false) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LESSONS, type Lesson } from '../curriculum'
+import { COURSES, type Lesson } from '../curriculum'
 import { Glyph } from '../glyphs'
 import { listenTyping } from '../input'
 import { useKb, useKeyName } from '../kbsettings'
@@ -9,16 +9,20 @@ import { display } from '../text'
 import Keyboard from './Keyboard'
 import Ne from './Ne'
 
-/** Rows of five: mostly the first letter, mostly the second, then both. */
-const TWO = [[0, 0, 0, 0, 1], [1, 1, 1, 1, 0], [0, 1, 0, 1, 1]]
-const ONE = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]
+/** Rows of five for one, two, three or four new letters: each letter a few times, then all of them mixed. */
+const ROWS = [
+  [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]],
+  [[0, 0, 0, 0, 1], [1, 1, 1, 1, 0], [0, 1, 0, 1, 1]],
+  [[0, 0, 0, 1, 1], [1, 0, 2, 2, 2], [0, 1, 2, 1, 0]],
+  [[0, 0, 0, 1, 1], [1, 2, 2, 2, 0], [3, 3, 3, 1, 2], [0, 3, 1, 2, 3]],
+]
 const PAUSE_MS = 420
 
 /** Before a new-letter lesson: press each new letter a few times, with one hand showing the finger. */
 export default function PreLesson({ lesson, onDone, onExit }: { lesson: Lesson; onDone: () => void; onExit: () => void }) {
   const units = lesson.units!
   const { english } = useKb(), keyName = useKeyName()
-  const rows = units.length > 1 ? TWO : ONE
+  const rows = ROWS[units.length - 1]
   /** row, tile in the row, key within the letter */
   const [at, setAt] = useState({ row: 0, tile: 0, key: 0 })
   const [wrong, setWrong] = useState<string | null>(null)
@@ -32,7 +36,7 @@ export default function PreLesson({ lesson, onDone, onExit }: { lesson: Lesson; 
   const ch = unit[full ? unit.length - 1 : at.key]
   const target = useMemo(() => strokeFor(ch), [ch])
   // only letters met so far are printed on the keys
-  const known = useMemo(() => new Set(LESSONS.slice(0, lesson.id).flatMap((l) => l.units ?? []).join('')), [lesson.id])
+  const known = useMemo(() => new Set(COURSES[lesson.course].lessons.slice(0, lesson.id).flatMap((l) => l.units ?? []).join('')), [lesson])
 
   useEffect(() => {
     if (full) return

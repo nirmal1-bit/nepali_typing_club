@@ -1,9 +1,9 @@
-import { STAGES, type Lesson } from '../curriculum'
+import { COURSES, type Lesson } from '../curriculum'
 import type { Progress } from '../storage'
 
 /** TypingClub-style strip: one bar per lesson in this stage. */
 export default function StepStrip({ lesson, progress }: { lesson: Lesson; progress: Progress }) {
-  const stage = STAGES.find((s) => s.id === lesson.stage)
+  const stage = COURSES[lesson.course].stages.find((s) => s.id === lesson.stage)
   if (!stage) return null
   const i = stage.lessons.findIndex((l) => l.id === lesson.id)
   // long sections show only the bars around the current lesson

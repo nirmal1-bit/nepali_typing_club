@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth'
 import { BADGES } from '../badges'
-import { LESSONS, STAGES } from '../curriculum'
+import { kbd } from '../course'
+import { COURSES } from '../curriculum'
 import { KB_THEMES, motifPaths, type KbTheme } from '../kbthemes'
 import { setKb, useKb } from '../kbsettings'
-import { CHARS, chLabel, GLYPH } from '../layout'
-import { advance, encode, nextChar, START, type Cursor } from '../preeti'
+import { CHARS, chLabel } from '../layout'
+import { advance, nextChar, START, type Cursor } from '../preeti'
 import { playKey } from '../sound'
 import { display } from '../text'
 import { GoogleMark } from './AccountMenu'
 import BadgeCap from './BadgeCap'
+import CourseSwitch from './CourseSwitch'
 import Habre, { type HabreMood } from './Habre'
 import '../landing.css'
 
@@ -24,7 +26,7 @@ interface Props {
 const DEMO_WORDS = [
   { word: 'नेपाल', hint: 'Nepal · all unshifted keys' },
   { word: 'कमल', hint: 'Lotus · home row keys' },
-  { word: 'हिमाल', hint: 'Himalaya · Preeti ि comes before ह' },
+  { word: 'हिमाल', hint: 'Himalaya · in Preeti, ि comes before ह' },
   { word: 'नमस्ते', hint: 'Namaste · includes a half-letter' },
 ]
 
@@ -64,7 +66,7 @@ function LiveTryCard({ onStartLesson }: { onStartLesson: () => void }) {
   const [completed, setCompleted] = useState(0)
 
   const item = DEMO_WORDS[idx]
-  const enc = useMemo(() => encode(item.word), [item.word])
+  const enc = useMemo(() => kbd().encode(item.word), [item.word])
   const done = cur.ci >= enc.cl.length
   const next = done ? null : nextChar(enc, cur)
 
@@ -151,7 +153,7 @@ function LiveTryCard({ onStartLesson }: { onStartLesson: () => void }) {
                     title={isCur ? `Press ${chLabel(ch)} or click` : undefined}
                   >
                     <span className="mono">{chLabel(ch)}</span>
-                    <span className="ne">{display(GLYPH[ch] ?? ch)}</span>
+                    <span className="ne">{display(kbd().legend(ch))}</span>
                   </button>
                 )
               }),
@@ -178,7 +180,7 @@ export default function Landing({ authLoading, onGuest, onStartLesson, onTest, o
     <div className="landing">
       <section className="l-hero">
         <div className="l-copy">
-          <span className="l-tag">Free · Preeti layout · Works offline</span>
+          <span className="l-tag">Free · Romanized and Preeti · Works offline</span>
           <h1>
             <span className="ne l-h1-ne">नेपाली टाइपिङ,</span>
             <span>learned key by key.</span>
@@ -186,6 +188,7 @@ export default function Landing({ authLoading, onGuest, onStartLesson, onTest, o
           <p className="l-lead">
             Build real Nepali touch-typing muscle memory — from the home row to Lok Sewa exam speed — with guided hand placement, real mechanical switch sounds, and Habre cheering you on.
           </p>
+          <CourseSwitch lessons />
           <div className="l-cta">
             {auth.enabled && !auth.user && !authLoading ? (
               <>
@@ -205,8 +208,8 @@ export default function Landing({ authLoading, onGuest, onStartLesson, onTest, o
           </div>
           {auth.error && <p className="fail-t" role="alert" style={{ marginTop: 10 }}>{auth.error}</p>}
           <div className="l-stats">
-            <div><b className="mono">{LESSONS.length}</b><span>guided lessons</span></div>
-            <div><b className="mono">{STAGES.length}</b><span>course stages</span></div>
+            <div><b className="mono">{Object.values(COURSES).reduce((n, c) => n + c.lessons.length, 0)}</b><span>guided lessons</span></div>
+            <div><b className="mono">{Object.keys(COURSES).length}</b><span>courses: Romanized, Preeti</span></div>
             <div><b className="mono">{KB_THEMES.length}</b><span>Nepali themes</span></div>
             <div><b className="mono">{BADGES.length}</b><span>collectible badges</span></div>
           </div>
@@ -217,7 +220,7 @@ export default function Landing({ authLoading, onGuest, onStartLesson, onTest, o
       <section className="l-sec">
         <div className="l-sec-head">
           <h2>From your first key to exam speed</h2>
-          <p className="dim">Every piece of Preeti — matras, half-letters, Alt codes, and official passages — broken into calm, focused steps.</p>
+          <p className="dim">Two courses: Romanized for Unicode typed by sound, and Preeti for the old typewriter keys. Both broken into calm, focused steps.</p>
         </div>
         <div className="l-grid">
           <article className="panel l-feat">

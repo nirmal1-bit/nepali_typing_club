@@ -1,8 +1,8 @@
 import { useState, type KeyboardEvent } from 'react'
+import { course, kbd } from '../course'
 import { setKb, useKb, useKeyName, type KbSettings } from '../kbsettings'
 import { KB_THEMES, kbTheme } from '../kbthemes'
 import { CHARS, strokeFor } from '../layout'
-import { toKeys } from '../preeti'
 import { playKey, SOUND_LABEL, type SoundMode } from '../sound'
 import Keyboard from './Keyboard'
 
@@ -23,7 +23,7 @@ export default function KeyboardSettings({ sound, onSound }: { sound: SoundMode;
   const [at, setAt] = useState({ w: 0, i: 0 })
   const [wrong, setWrong] = useState<string | null>(null)
   const word = WORDS[at.w]
-  const keys = [...toKeys(word)]
+  const keys = [...kbd().toKeys(word)]
   const target = strokeFor(keys[at.i])
 
   const answer = (ok: boolean, code: string) => {
@@ -69,7 +69,7 @@ export default function KeyboardSettings({ sound, onSound }: { sound: SoundMode;
       </section>
       <section>
         <h2>Keys</h2>
-        {row('english', 'English letters', [[true, 'Show'], [false, 'Hide']], 'Hide them to learn from Nepali letters only, here and in every lesson.')}
+        {row('english', 'English letters', [[true, 'Show'], [false, 'Hide']], `For the ${course().name} course. Hide them to learn from Nepali letters only.`)}
         {kb.english && row('legend', 'Big letter on each key', [['ne', 'Nepali'], ['eq', 'Nepali, larger English'], ['en', 'English']], 'Nepali and English are both shown.')}
         {row('shift', 'Shift letters', [[true, 'Show'], [false, 'Hide']], 'The small letter in the top right corner.')}
         {row('next', 'Next key', [['fill', 'Filled'], ['ring', 'Outlined']], 'How the key to press is marked.')}

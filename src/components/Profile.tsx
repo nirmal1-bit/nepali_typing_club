@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth'
 import { BADGES, type Learner } from '../badges'
-import { LESSONS } from '../curriculum'
+import { kbd, useCourse } from '../course'
+import { COURSES } from '../curriculum'
 import { missedKeys } from '../misses'
 import { useKb } from '../kbsettings'
-import { chLabel, GLYPH } from '../layout'
+import { chLabel } from '../layout'
 import { dayKey, readCopy, restoreCopy, saveCopy, streak } from '../profile'
 import type { SyncStatus } from '../sync'
 import { display } from '../text'
@@ -59,7 +60,7 @@ function Calendar({ days }: { days: Record<string, number> }) {
 
 export default function Profile({ learner, free, syncStatus, syncError, onSignedOut, onRename, onBadges, onStart }: Props) {
   const { english } = useKb()
-  const auth = useAuth()
+  const auth = useAuth(), course = useCourse()
   const { progress, log } = learner
   const [draft, setDraft] = useState<string | null>(null)
   const [bad, setBad] = useState('')
@@ -69,9 +70,9 @@ export default function Profile({ learner, free, syncStatus, syncError, onSigned
   const has = BADGES.filter((b) => b.id in log.badges).sort((a, b) => log.badges[b.id].localeCompare(log.badges[a.id]))
   const near = BADGES.filter((b) => !(b.id in log.badges)).map((b) => ({ b, v: b.value(learner) }))
     .filter(({ v }) => v > 0).sort((x, y) => y.v / y.b.goal - x.v / x.b.goal).slice(0, 3)
-  const missed = missedKeys(4)
-  const { state } = lessonAccess(progress, free)
-  const weakLessons = LESSONS.filter((l) => l.kind === 'dynamic')
+  const missed = missedKeys(course.id, 4)
+  const { state } = lessonAccess(course.lessons, progress, free)
+  const weakLessons = course.lessons.filter((l) => l.kind === 'dynamic')
   const practice = weakLessons.filter((l) => state(l.id) !== 'lock').at(-1)
 
   const save = (e: FormEvent) => { e.preventDefault(); onRename((draft ?? '').trim()); setDraft(null) }
@@ -98,7 +99,10 @@ export default function Profile({ learner, free, syncStatus, syncError, onSigned
               </form>}
           <span className="dim">{since ? `Practising since ${new Date(`${since}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Finish a lesson to start your record.'}</span>
           <div className="p-stats">
-            <div><b className="mono">{results.length}<small> / {LESSONS.length}</small></b><span>lessons passed</span></div>
+            {Object.values(COURSES).map((c) => {
+              const n = c.lessons.filter((l) => progress[l.key]?.stars > 0).length
+              return (n > 0 || c.id === course.id) && <div key={c.id}><b className="mono">{n}<small> / {c.lessons.length}</small></b><span>{c.name} lessons</span></div>
+            })}
             <div><b className="mono">{results.reduce((a, r) => a + r.stars, 0)}</b><span>stars</span></div>
             <div><b className="mono">{results.reduce((a, r) => Math.max(a, r.wpm), 0)}<small> wpm</small></b><span>best speed</span></div>
             <div><b className="mono">{results.length ? Math.round(results.reduce((a, r) => a + r.accuracy, 0) / results.length) : 0}<small>%</small></b><span>average accuracy</span></div>
@@ -124,11 +128,11 @@ export default function Profile({ learner, free, syncStatus, syncError, onSigned
       <div className="p-two">
         <Calendar days={log.days} />
         <section className="panel p-keys">
-          <div className="p-head"><h2>Keys to practise</h2></div>
+          <div className="p-head"><h2>Keys to practise <small>{course.name}</small></h2></div>
           {missed.length ? <>
             <ul>{missed.map(({ ch, n }) => (
               <li key={ch}>
-                <span className="p-key">{english && <span className="mono">{chLabel(ch)}</span>}<span className="ne">{display(GLYPH[ch] ?? ch)}</span></span>
+                <span className="p-key">{english && <span className="mono">{chLabel(ch)}</span>}<span className="ne">{display(kbd().legend(ch))}</span></span>
                 <span><span>Missed {n} {n === 1 ? 'time' : 'times'} lately</span><Meter value={n} goal={missed[0].n} /></span>
               </li>))}
             </ul>

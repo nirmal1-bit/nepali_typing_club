@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { LESSONS, STAGES, type Stage } from '../curriculum'
+import { useCourse } from '../course'
+import type { Stage } from '../curriculum'
 import type { Progress } from '../storage'
+import CourseSwitch from './CourseSwitch'
 import Habre, { type HabreMood } from './Habre'
 import LessonKey, { lessonAccess } from './LessonKey'
 import Ne from './Ne'
@@ -46,14 +48,30 @@ function Greeter() {
   )
 }
 
-const FOLDS = 'ntc.sections'
 const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 
-export default function Home({ progress, free, last, onStart }: Props) {
-  const { passed, cont, state, wayTo } = lessonAccess(progress, free)
-  const stars = Object.values(progress).reduce((a, r) => a + r.stars, 0)
-  const done = Object.values(progress).filter((r) => r.stars > 0).length
-  const best = Object.values(progress).reduce((a, r) => Math.max(a, r.wpm), 0)
+export default function Home(p: Props) {
+  const { id } = useCourse()
+  // arrive at the next lesson when it is further down than the first screen; not after a course
+  // switch, which would carry the switch off the screen
+  useEffect(() => {
+    const f = requestAnimationFrame(() => {
+      const el = document.getElementById('next-key')
+      if (el && el.getBoundingClientRect().bottom > innerHeight - 20) el.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(f)
+  }, [])
+  return <CourseMap key={id} {...p} />
+}
+
+function CourseMap({ progress, free, last, onStart }: Props) {
+  const { id: course, stages, lessons } = useCourse()
+  const FOLDS = course === 'roman' ? 'ntc.sections.roman3' : 'ntc.sections'
+  const { passed, cont, state, wayTo } = lessonAccess(lessons, progress, free)
+  const results = lessons.flatMap((l) => progress[l.key] ?? [])
+  const stars = results.reduce((a, r) => a + r.stars, 0)
+  const done = results.filter((r) => r.stars > 0).length
+  const best = results.reduce((a, r) => Math.max(a, r.wpm), 0)
 
   const [tip, setTip] = useState<number | null>(null)
   /** which way the next lesson is, when it is off the screen */
@@ -62,9 +80,9 @@ export default function Home({ progress, free, last, onStart }: Props) {
   const [folds, setFolds] = useState<Record<number, boolean>>(() => {
     try { return JSON.parse(localStorage.getItem(FOLDS) ?? '{}') ?? {} } catch { return {} }
   })
-  useEffect(() => { localStorage.setItem(FOLDS, JSON.stringify(folds)) }, [folds])
+  useEffect(() => { localStorage.setItem(FOLDS, JSON.stringify(folds)) }, [folds, FOLDS])
   const isOpen = (s: Stage) => folds[s.id] ?? s.lessons.some((l) => !passed(l.id))
-  const anyOpen = STAGES.some(isOpen)
+  const anyOpen = stages.some(isOpen)
 
   const flip = (s: Stage, section: HTMLElement) => {
     setTip(null)
@@ -72,7 +90,7 @@ export default function Home({ progress, free, last, onStart }: Props) {
     if (isOpen(s) && section.getBoundingClientRect().top < 0) section.scrollIntoView()
     setFolds({ ...folds, [s.id]: !isOpen(s) })
   }
-  const flipAll = () => { setTip(null); setFolds(Object.fromEntries(STAGES.map((s) => [s.id, !anyOpen]))) }
+  const flipAll = () => { setTip(null); setFolds(Object.fromEntries(stages.map((s) => [s.id, !anyOpen]))) }
 
   const target = () => document.getElementById('next-key') ?? document.getElementById(`section-${cont.stage}`)
   const goNext = () => {
@@ -80,15 +98,6 @@ export default function Home({ progress, free, last, onStart }: Props) {
     setFolds((f) => ({ ...f, [cont.stage]: true }))
     requestAnimationFrame(() => target()?.scrollIntoView({ block: 'center', behavior: smooth() }))
   }
-
-  // arrive at the next lesson when it is further down than the first screen
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      const el = document.getElementById('next-key')
-      if (el && el.getBoundingClientRect().bottom > innerHeight - 20) el.scrollIntoView({ block: 'center' })
-    })
-    return () => cancelAnimationFrame(id)
-  }, [])
 
   useEffect(() => {
     const look = () => {
@@ -114,20 +123,21 @@ export default function Home({ progress, free, last, onStart }: Props) {
 
   return (
     <div className="home">
+      <CourseSwitch lessons />
       <section className="next">
         <Greeter />
         <div className="next-t">
-          <span className="dim">{done === LESSONS.length ? 'All lessons passed' : `Next: lesson ${cont.id}`}</span>
+          <span className="dim">{done === lessons.length ? 'All lessons passed' : `Next: lesson ${cont.id}`}</span>
           <h1 className="ne"><Ne>{cont.title}</Ne></h1>
-          <div className="prog"><i style={{ width: `${(done / LESSONS.length) * 100}%` }} /></div>
-          <p><span><b>{done}</b> of {LESSONS.length} lessons</span><span><b>{stars}</b> stars</span><span><b>{best}</b> wpm best</span></p>
+          <div className="prog"><i style={{ width: `${(done / lessons.length) * 100}%` }} /></div>
+          <p><span><b>{done}</b> of {lessons.length} lessons</span><span><b>{stars}</b> stars</span><span><b>{best}</b> wpm best</span></p>
         </div>
         <button className="primary" onClick={() => onStart(cont.id)}>Start lesson</button>
       </section>
 
       <button className="fold-all" onClick={flipAll}>{anyOpen ? 'Collapse all' : 'Expand all'}</button>
 
-      {STAGES.map((s) => {
+      {stages.map((s) => {
         const open = isOpen(s), n = s.lessons.filter((l) => passed(l.id)).length, full = n === s.lessons.length
         return (
           <section className="sec" key={s.id} id={`section-${s.id}`}>

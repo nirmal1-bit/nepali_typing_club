@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { lessonById, type Lesson } from '../curriculum'
+import { nextLesson, type Lesson } from '../curriculum'
+import { kbd } from '../course'
 import { listenTyping } from '../input'
-import { advance, encode, START, type Cursor, type Encoded } from '../preeti'
+import { advance, START, type Cursor, type Encoded } from '../preeti'
 import { BRANCHES, CITY, ORCHARD } from '../scenes'
 import { playKey } from '../sound'
 import type { Progress, Result } from '../storage'
@@ -106,7 +107,7 @@ export default function FallGame({ lesson, onSave, onExit, onGoto, progress, fre
     setPhase(won ? 'won' : 'lost')
   }
 
-  const nextL = lessonById(lesson.id + 1)
+  const nextL = nextLesson(lesson)
   const next = () => (nextL ? onGoto(nextL.id) : onExit())
 
   // game loop
@@ -128,10 +129,10 @@ export default function FallGame({ lesson, onSave, onExit, onGoto, progress, fre
           const taken = new Set(items.current.map((i) => i.enc.cl[0].keys[0]))
           const pick = () => g.items[Math.floor(Math.random() * g.items.length)]
           let text = pick()
-          for (let k = 0; k < 8 && taken.has(encode(text).cl[0].keys[0]); k++) text = pick()
+          for (let k = 0; k < 8 && taken.has(kbd().encode(text).cl[0].keys[0]); k++) text = pick()
           const long = Math.max(0, text.length - 4)
           items.current.push({
-            id: s.uid, enc: encode(text), cur: START, x: G.columns[ORDER[s.uid % 6]] + Math.random() * 3 - 1.5, y: G.from, hue: s.uid % 4,
+            id: s.uid, enc: kbd().encode(text), cur: START, x: G.columns[ORDER[s.uid % 6]] + Math.random() * 3 - 1.5, y: G.from, hue: s.uid % 4,
             size: kites ? Math.min(236, 150 + long * 14) : Math.min(206, 116 + long * 14), font: long > 3 ? 27 : 34,
           })
           s.uid++

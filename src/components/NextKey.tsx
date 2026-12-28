@@ -1,4 +1,5 @@
-import { EN_LABEL, FINGER, FINGER_NAME, GLYPH, type KeyStroke } from '../layout'
+import { EN_LABEL, FINGER, FINGER_NAME, type KeyStroke } from '../layout'
+import { kbd } from '../course'
 import { useKb } from '../kbsettings'
 import { display } from '../text'
 
@@ -6,7 +7,7 @@ import { display } from '../text'
 export default function NextKey({ target }: { target: KeyStroke | null }) {
   const { english } = useKb()
   if (!target) return null
-  const out = GLYPH[target.ch] ?? ''
+  const out = kbd().legend(target.ch)
   return (
     <div className="nextkey">
       <span>Press</span>

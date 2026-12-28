@@ -1,10 +1,11 @@
 import { memo, type CSSProperties } from 'react'
+import { kbd } from '../course'
 import { useGlyphs } from '../glyphs'
 import { useAltBuffer } from '../input'
 import { KB_ROWS, KEY_CENTER } from '../kbgeometry'
 import { useKb } from '../kbsettings'
 import { kbTheme, motifPaths, type KbTheme } from '../kbthemes'
-import { CHARS, EN_LABEL, FINGER, GLYPH, isLeftHand, type KeyStroke } from '../layout'
+import { CHARS, EN_LABEL, FINGER, isLeftHand, type KeyStroke } from '../layout'
 import { display } from '../text'
 import Hands from './Hands'
 
@@ -29,7 +30,7 @@ const Pattern = memo(function Pattern({ theme, w, h }: { theme: KbTheme; w: numb
 
 const Legend = memo(function Legend({ ch, cls }: { ch: string; cls: string }) {
   const { mode } = useGlyphs()
-  return mode === 'preeti' ? <span className={`${cls} preeti`}>{ch}</span> : <span className={cls}>{ch === 'm' ? '+फ' : display(GLYPH[ch])}</span>
+  return mode === 'preeti' ? <span className={`${cls} preeti`}>{ch}</span> : <span className={`${cls} ${/^[A-Z]{3}/.test(kbd().legend(ch)) ? 'wide' : ''}`}>{display(kbd().legend(ch))}</span>
 })
 
 /** Number pad for Alt codes: the next digit is lit while Alt is held. */
