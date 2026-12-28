@@ -119,6 +119,7 @@ export default function TypingTest({ store, onPractised }: { store: Store; onPra
 /* ---------------- running test ---------------- */
 function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; onFinish: (s: Summary) => void; onCancel: () => void }) {
   const { settings } = store
+  const { show } = useKb()
   const total = settings.minutes * 60
   const [, force] = useState(0)
   const st = useRef({ cur: START, entries: [] as Entry[], keys: 0, badKeys: 0, start: 0, done: false })
@@ -224,7 +225,7 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
       </div>
       {!s.start && <p className="hint">The clock starts when you press your first key.</p>}
       {settings.hints && <NextKey target={target} />}
-      {settings.hints && <Keyboard target={target} wrong={wrong} />}
+      {settings.hints && show && <Keyboard target={target} wrong={wrong} />}
     </div>
   )
 }

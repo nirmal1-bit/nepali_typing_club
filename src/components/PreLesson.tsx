@@ -21,7 +21,7 @@ const PAUSE_MS = 420
 /** Before a new-letter lesson: press each new letter a few times, with one hand showing the finger. */
 export default function PreLesson({ lesson, onDone, onExit }: { lesson: Lesson; onDone: () => void; onExit: () => void }) {
   const units = lesson.units!
-  const { english } = useKb(), keyName = useKeyName()
+  const { english, show } = useKb(), keyName = useKeyName()
   const rows = ROWS[units.length - 1]
   /** row, tile in the row, key within the letter */
   const [at, setAt] = useState({ row: 0, tile: 0, key: 0 })
@@ -87,7 +87,7 @@ export default function PreLesson({ lesson, onDone, onExit }: { lesson: Lesson; 
           )
         })}
       </div>
-      <Keyboard target={target} wrong={wrong} known={known} oneHand />
+      {show && <Keyboard target={target} wrong={wrong} known={known} oneHand />}
     </div>
   )
 }

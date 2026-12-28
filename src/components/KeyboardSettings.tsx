@@ -69,6 +69,7 @@ export default function KeyboardSettings({ sound, onSound }: { sound: SoundMode;
       </section>
       <section>
         <h2>Keys</h2>
+        {row('show', 'On-screen keyboard', [[true, 'Show'], [false, 'Hide']], 'Show the keyboard below lessons and typing tests.')}
         {row('english', 'English letters', [[true, 'Show'], [false, 'Hide']], `For the ${course().name} course. Hide them to learn from Nepali letters only.`)}
         {kb.english && row('legend', 'Big letter on each key', [['ne', 'Nepali'], ['eq', 'Nepali, larger English'], ['en', 'English']], 'Nepali and English are both shown.')}
         {row('shift', 'Shift letters', [[true, 'Show'], [false, 'Hide']], 'The small letter in the top right corner.')}

@@ -16,15 +16,16 @@ export interface KbSettings {
   shape: 'raised' | 'flat' | 'square'
   size: 's' | 'm'
   hands: boolean
+  show: boolean
   pattern: boolean
 }
 /** As saved: `english` is for Preeti. Romanized goes by the sound of the English key, so it starts with them shown. */
 type Saved = KbSettings & { englishRoman: boolean }
-const DEFAULTS: Saved = { englishRoman: true, theme: 'graphite', english: false, legend: 'ne', shift: true, next: 'fill', zone: false, shape: 'raised', size: 'm', hands: true, pattern: true }
+const DEFAULTS: Saved = { englishRoman: true, theme: 'graphite', english: false, legend: 'ne', shift: true, next: 'fill', zone: false, shape: 'raised', size: 'm', hands: true, show: true, pattern: true }
 const ALLOWED: { [K in keyof Saved]: readonly Saved[K][] } = {
   englishRoman: [true, false],
   theme: KB_THEMES.map((t) => t.id), english: [true, false], legend: ['ne', 'eq', 'en'], shift: [true, false], next: ['fill', 'ring'],
-  zone: [true, false], shape: ['raised', 'flat', 'square'], size: ['s', 'm'], hands: [true, false], pattern: [true, false],
+  zone: [true, false], shape: ['raised', 'flat', 'square'], size: ['s', 'm'], hands: [true, false], show: [true, false], pattern: [true, false],
 }
 const KEY = 'ntc.keyboard.v1'
 

@@ -79,7 +79,7 @@ function TextLesson({ lesson, onSave, onExit, onGoto, progress, free, onKeys }: 
     return () => window.removeEventListener('keydown', h)
   })
 
-  const { english } = useKb(), keyName = useKeyName()
+  const { english, show, hands } = useKb(), keyName = useKeyName()
   const box = useRef<HTMLDivElement>(null)
   useScrollToCurrent(box, t.ci, false)
   const pct = Math.round((t.idx / t.enc.total) * 100)
@@ -110,8 +110,8 @@ function TextLesson({ lesson, onSave, onExit, onGoto, progress, free, onKeys }: 
           <span>accuracy: <b className={t.errors ? 'errc' : ''}>{t.acc}%</b></span>
           <span className="dim">goal {lesson.goalWpm} wpm</span>
         </div>
-        <Keyboard target={t.target} wrong={t.wrong} />
-        {!t.started && !f && <p className="hint">Start typing. The lit key is the next one to press, and the coloured finger presses it.</p>}
+        {show && <Keyboard target={t.target} wrong={t.wrong} />}
+        {!t.started && !f && <p className="hint">{show ? (hands ? 'Start typing. The lit key is the next one to press, and the coloured finger presses it.' : 'Start typing. The lit key is the next one to press.') : 'Start typing.'}</p>}
       </div>
 
       {result && (

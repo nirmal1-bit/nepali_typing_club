@@ -35,7 +35,7 @@ function Pick({ label, value, options, onPick }: { label: string; value: string;
 export default function Settings({ theme, onTheme, sound, onSound, free, onFree, onKeyboard, onReset }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null)
-  const font = useGlyphs(), keys = useShowKeys(), coach = useCoachOn(), course = useCourse(), { english } = useKb()
+  const font = useGlyphs(), keys = useShowKeys(), coach = useCoachOn(), course = useCourse(), { english, show, hands } = useKb()
 
   useEffect(() => {
     if (!open) return
@@ -68,6 +68,8 @@ export default function Settings({ theme, onTheme, sound, onSound, free, onFree,
           <Row title="Nepali only" note={`Hide English letters in ${course.name}`}><Switch on={!english} label="Nepali only" onFlip={() => setKb({ english: !english })} /></Row>
           {english && <Row title="English keys" note="Shown under each word"><Switch on={keys.on} label="English keys" onFlip={keys.toggle} /></Row>}
           <Row title="Habre" note="Reacts while you type"><Switch on={coach} label="Habre" onFlip={toggleCoach} /></Row>
+          <Row title="Keyboard" note="On-screen keyboard below text"><Switch on={show} label="On-screen keyboard" onFlip={() => setKb({ show: !show })} /></Row>
+          {show && <Row title="Hands" note="Finger guide over the keys"><Switch on={hands} label="Hands" onFlip={() => setKb({ hands: !hands })} /></Row>}
           <Row title="Key sound" note="Real switch recordings">
             <select aria-label="Key sound" value={sound} onChange={(e) => onSound(e.target.value as SoundMode)}>
               {Object.entries(SOUND_LABEL).map(([v, name]) => <option key={v} value={v}>{name.replace(/ \(.*/, '').replace(/^./, (c) => c.toUpperCase())}</option>)}

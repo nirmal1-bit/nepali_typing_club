@@ -51,7 +51,7 @@ function NumPad({ code }: { code: string }) {
 
 export default memo(function Keyboard({ target, wrong, onKey, known, oneHand }: Props) {
   const kb = useKb()
-  const hands = kb.hands || oneHand
+  const hands = kb.hands
   const theme = kbTheme(kb.theme)
   const pattern = kb.pattern && !!theme.motif
   // the Shift to press is the one on the opposite hand
