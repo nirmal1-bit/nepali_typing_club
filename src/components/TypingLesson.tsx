@@ -88,7 +88,7 @@ function TextLesson({ lesson, onSave, onExit, onGoto, progress, free, onKeys }: 
   const long = t.enc.cl.reduce((n, c) => n + [...c.keys].reduce((k, ch) => k + (strokeFor(ch).alt ? 5 : 1), 0), 0) > 56
 
   return (
-    <div className="lesson">
+    <div className={`lesson${show ? '' : ' nokb'}`}>
       <div className="lesson-top">
         <button className="back" onClick={onExit}><span>←</span> <span className="mono dim">{lesson.id}</span> <span className="ne"><Ne>{lesson.title}</Ne></span></button>
         <StepStrip lesson={lesson} progress={progress} />

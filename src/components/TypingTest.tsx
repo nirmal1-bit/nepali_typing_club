@@ -203,8 +203,9 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
   const ch = nextChar(enc, s.cur)
   const target = ch === null ? null : strokeFor(ch)
   const mm = String(Math.floor(left / 60)).padStart(2, '0'), ss = String(left % 60).padStart(2, '0')
+  const kbHidden = !(settings.hints && show)
   return (
-    <div className="lesson">
+    <div className={`lesson${kbHidden ? ' nokb' : ''}`}>
       <div className="lesson-top">
         <button className="ghost" onClick={onCancel}>← Quit <kbd>Esc</kbd></button>
         <div className="lesson-title"><small>{settings.exam ? 'Exam mode' : 'Strict practice'} · target {settings.target} WPM</small><h2>Typing Test ({course().name})</h2></div>
@@ -217,15 +218,17 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
         <div><b>{s.entries.length - okN}</b><span>Wrong</span></div>
         <div><b>{settings.target}</b><span>Target</span></div>
       </div>
-      <div className="with-coach">
-        <div className="paper ne long" ref={box}>
-          <Clusters enc={enc} ci={s.cur.ci} bad={bad} keys={settings.hints} />
+      <div className="test-body">
+        <div className="with-coach">
+          <div className="paper ne long" ref={box}>
+            <Clusters enc={enc} ci={s.cur.ci} bad={bad} keys={settings.hints} />
+          </div>
+          <Coach correct={s.keys - s.badKeys} errors={s.badKeys} wpm={liveNet} goal={settings.target} progress={elapsed / total} />
         </div>
-        <Coach correct={s.keys - s.badKeys} errors={s.badKeys} wpm={liveNet} goal={settings.target} progress={elapsed / total} />
+        {!s.start && <p className="hint">The clock starts when you press your first key.</p>}
+        {settings.hints && <NextKey target={target} />}
+        {settings.hints && show && <Keyboard target={target} wrong={wrong} />}
       </div>
-      {!s.start && <p className="hint">The clock starts when you press your first key.</p>}
-      {settings.hints && <NextKey target={target} />}
-      {settings.hints && show && <Keyboard target={target} wrong={wrong} />}
     </div>
   )
 }

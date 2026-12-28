@@ -137,6 +137,19 @@ input[type='checkbox'] { accent-color: var(--acc); }
 .lesson > .lesson-top, .lesson > .bar { max-width: none; }
 
 /* ---- reference-style lesson: words, hands over keyboard ---- */
+.lesson.nokb { min-height: calc(100vh - 150px); display: flex; flex-direction: column; }
+.lesson.nokb .stage-text, .lesson.nokb .test-body { flex: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 860px; margin: 0 auto; padding: 0 0 8vh; }
+.lesson.nokb .with-coach { align-items: center; }
+.lesson.nokb .lesson-words .paper:not(.mid) { font-size: clamp(2.2rem, 4vw, 3rem); }
+.lesson.nokb .paper.mid { height: 280px; }
+.lesson.nokb .paper.long { height: 300px; }
+.lesson.nokb .hint { text-align: center; }
+.lesson.pre.nokb .tiles { margin: auto 0; padding-bottom: 8vh; }
+.test-body > .with-coach { margin-top: 20px; }
+.lesson.nokb .test-body > .with-coach { margin-top: 0; }
+.test-body > .with-coach > .paper { margin-top: 0; }
+.test-body > .nextkey { margin: 22px 0 20px; }
+.test-body > .hint { margin-top: 12px; }
 .w { display: inline-flex; flex-direction: column; align-items: flex-start; position: relative; padding-top: 16px; }
 .wt { white-space: nowrap; line-height: 1.4; }
 .wk { display: flex; gap: 9px; padding-right: 12px; margin-bottom: 10px; }

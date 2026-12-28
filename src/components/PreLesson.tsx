@@ -66,7 +66,7 @@ export default function PreLesson({ lesson, onDone, onExit }: { lesson: Lesson; 
 
   const names = lesson.keys.map(display)
   return (
-    <div className="lesson pre">
+    <div className={`lesson pre${show ? '' : ' nokb'}`}>
       <div className="lesson-top">
         <button className="back" onClick={onExit}><span>←</span> <span className="mono dim">{lesson.id}</span> <span className="ne">{names.length > 1 ? 'Keys: ' : 'Key: '}<Ne>{names.join(' & ')}</Ne></span></button>
         <span className="pre-rows" role="img" aria-label={`Row ${at.row + 1} of ${rows.length}`}>{rows.map((_, i) => <i key={i} className={i < at.row ? 'done' : i === at.row ? 'cur' : ''} />)}</span>
