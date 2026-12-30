@@ -128,6 +128,10 @@ function Run({ text, store, onFinish, onRestart, onCancel }: { text: string; sto
   const [wrong, setWrong] = useState<string | null>(null)
   const [tabArmed, setTabArmed] = useState(false)
   const tabRef = useRef({ armed: false, timer: 0 })
+  const restartRef = useRef(onRestart)
+  restartRef.current = onRestart
+  const cancelRef = useRef(onCancel)
+  cancelRef.current = onCancel
   const box = useRef<HTMLDivElement>(null)
   const enc = useMemo(() => kbd().encode(text), [text])
 
@@ -170,22 +174,24 @@ function Run({ text, store, onFinish, onRestart, onCancel }: { text: string; sto
     const onKey = (e: KeyboardEvent) => {
       const s = st.current
       if (s.done) return
-      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if ((e.key === 'Tab' || e.code === 'Tab') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
+        e.stopPropagation()
         clearTimeout(tabRef.current.timer)
         tabRef.current.armed = true
         setTabArmed(true)
         tabRef.current.timer = window.setTimeout(disarm, 2500)
         return
       }
-      if (e.key === 'Enter' && tabRef.current.armed) {
+      if ((e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') && tabRef.current.armed) {
         e.preventDefault()
+        e.stopPropagation()
         disarm()
-        onRestart()
+        restartRef.current()
         return
       }
       disarm()
-      if (e.key === 'Escape') { e.preventDefault(); onCancel(); return }
+      if (e.key === 'Escape') { e.preventDefault(); cancelRef.current(); return }
       if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         if (!settings.exam) return
@@ -210,8 +216,8 @@ function Run({ text, store, onFinish, onRestart, onCancel }: { text: string; sto
       force((n) => n + 1)
       if (s.cur.ci >= enc.cl.length) finish()
     })
-    window.addEventListener('keydown', onKey)
-    return () => { clearInterval(iv); clearTimeout(tabRef.current.timer); stop(); window.removeEventListener('keydown', onKey) }
+    window.addEventListener('keydown', onKey, true)
+    return () => { clearInterval(iv); clearTimeout(tabRef.current.timer); stop(); window.removeEventListener('keydown', onKey, true) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -253,7 +259,7 @@ function Run({ text, store, onFinish, onRestart, onCancel }: { text: string; sto
         {settings.hints && <NextKey target={target} />}
         {settings.hints && show && <Keyboard target={target} wrong={wrong} />}
         <div className="test-foot">
-          <button className={`ghost${tabArmed ? ' armed' : ''}`} onClick={(e) => { e.currentTarget.blur(); onRestart() }}>
+          <button type="button" className={`ghost${tabArmed ? ' armed' : ''}`} onClick={(e) => { e.currentTarget.blur(); onRestart() }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
             </svg>

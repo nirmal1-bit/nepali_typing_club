@@ -68,7 +68,7 @@ footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 5
 .lead { margin: 0; min-height: 1.6em; color: var(--dim); }
 .lead b { color: var(--ink); }
 .paper { font-size: clamp(2.2rem, 4vw, 3.2rem); line-height: 1.5; min-height: 140px; padding: 0; }
-.ch { color: var(--dim); border-radius: 2px; }
+.ch { color: color-mix(in srgb, var(--ink) 80%, transparent); border-radius: 2px; }
 .ch.done { color: var(--ok); }
 .ek.done { opacity: .6; }
 .ch.cur { color: var(--ink); box-shadow: inset 0 -4px 0 var(--acc); }
@@ -176,7 +176,7 @@ input[type='checkbox'] { accent-color: var(--acc); }
 .ch.done .g { background: color-mix(in srgb, var(--ok) 11%, transparent); }
 .ch.cur .g { background: color-mix(in srgb, var(--acc) 22%, transparent); box-shadow: inset 0 -4px 0 var(--acc); }
 .ch.cur.part .g-split { display: inline-grid; background: color-mix(in srgb, var(--ok) 16%, transparent); box-shadow: inset 0 -4px 0 var(--ok); }
-.ch.cur.part .g-base { grid-area: 1 / 1; color: var(--dim); opacity: .45; }
+.ch.cur.part .g-base { grid-area: 1 / 1; color: color-mix(in srgb, var(--ink) 78%, transparent); }
 .ch.cur.part .g-part { grid-area: 1 / 1; color: var(--ok); pointer-events: none; }
 .ch.cur.err .g { color: var(--ink); background: color-mix(in srgb, var(--err) 25%, transparent); box-shadow: inset 0 -4px 0 var(--err); }
 .ch.bad { color: var(--err); }
