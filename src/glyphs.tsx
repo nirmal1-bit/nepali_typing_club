@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { course } from './course'
+import { course, kbd } from './course'
 
 // Nepali text can be shown in Noto (Unicode) or in the real Preeti font. Preeti is not
 // bundled because its licence is unclear: put your copy at public/fonts/preeti.ttf.
@@ -31,9 +31,43 @@ export function GlyphProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ mode: status === 'ready' ? want : 'noto', status, toggle }}>{children}</Ctx.Provider>
 }
 
-/** One syllable in the chosen font. */
-export function Glyph({ s, keys }: { s: string; keys: string }) {
+const PREETI_PAIRS: [string, string][] = [
+  ['cf]', 'ओ'], ['cf}', 'औ'], ['cf', 'आ'], ['f]', 'ो'], ['f}', 'ौ'], ['0f', 'ण'],
+  ['if', 'ष'], ['If', 'क्ष'], ['km', 'फ'], ['em', 'झ'], ['pm', 'ऊ'], ['qm', 'क्र'],
+  ['Qm', 'क्त'], ['O{', 'ई'], ['P]', 'ऐ'],
+]
+
+/** Renders the partial keystrokes already typed inside a multi-key syllable as readable Nepali. */
+function partialUnicode(typed: string): string {
+  const layout = kbd()
+  if (layout.id === 'roman') return [...typed].map((ch) => layout.glyph[ch] ?? ch).join('')
+  let rest = typed, out = ''
+  while (rest) {
+    const hit = PREETI_PAIRS.find(([k]) => rest.startsWith(k))
+    if (hit) { out += hit[1]; rest = rest.slice(hit[0].length); continue }
+    out += layout.glyph[rest[0]] ?? rest[0]
+    rest = rest.slice(1)
+  }
+  return out
+}
+
+/** One syllable in the chosen font. When `typed` is non-empty, shows the live partial glyph in place. */
+export function Glyph({ s, keys, typed }: { s: string; keys: string; typed?: string }) {
   const { mode } = useGlyphs()
   if (s === ' ') return <span className="g">{'\u00a0'}</span>
+  if (typed) {
+    const preeti = mode === 'preeti'
+    const full = preeti ? keys : s
+    const live = preeti ? typed : partialUnicode(typed)
+    return (
+      <>
+        <span className={`g-tgt ${preeti ? 'preeti' : ''}`} aria-hidden>{full}</span>
+        <span className={`g ${preeti ? 'preeti' : ''}`}>
+          <span className="g-ghost" aria-hidden>{full}</span>
+          <span className="g-live">{live}</span>
+        </span>
+      </>
+    )
+  }
   return mode === 'preeti' ? <span className="g preeti">{keys}</span> : <span className="g">{s}</span>
 }

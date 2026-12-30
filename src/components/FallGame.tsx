@@ -200,7 +200,7 @@ export default function FallGame({ lesson, onSave, onExit, onGoto, progress, fre
     <div key={it.id} className={`g-item ${kites ? 'kite' : 'orange'} ${lock.current === it.id ? 'locked' : ''}`}
       style={{ left: `${it.x}%`, top: `${it.y}%`, width: it.size, fontSize: it.font, ...(kites && !cut ? { rotate: `${Math.sin(it.y / 5 + it.id) * 5}deg` } : {}), ...more }}>
       {kites ? <KiteArt hue={it.hue} cut={cut} /> : <OrangeArt />}
-      <div className="g-word ne"><Clusters enc={it.enc} ci={it.cur.ci} keys /></div>
+      <div className="g-word ne"><Clusters enc={it.enc} ci={it.cur.ci} typed={it.cur.typed} keys /></div>
     </div>
   )
   const landing = (f: Fx) => {

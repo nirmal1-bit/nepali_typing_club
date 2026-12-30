@@ -100,7 +100,7 @@ function TextLesson({ lesson, onSave, onExit, onGoto, progress, free, onKeys }: 
         <div className="with-coach">
           <div className="lesson-words">
             <p className="lead">{f ? (lesson.course === 'roman' ? romanTip(f, keyName) : unitTip(f, english)) : english ? lesson.desc : lesson.desc.replace(/finger on ([FJ])\b/, (_, k) => `finger on ${neLabel(CHARS['Key' + k][0])}`)}</p>
-            <div className={`paper ne ${long ? 'mid' : ''}`} ref={box}><Clusters enc={t.enc} ci={t.ci} err={!!t.wrong} keys stamps={t.stamps} startedAt={t.start} /></div>
+            <div className={`paper ne ${long ? 'mid' : ''}`} ref={box}><Clusters enc={t.enc} ci={t.ci} typed={t.typed} err={!!t.wrong} keys stamps={t.stamps} startedAt={t.start} /></div>
           </div>
           <Coach correct={t.correct} errors={t.errors} wpm={t.wpm} goal={lesson.goalWpm} progress={pct / 100} active={!result} />
         </div>

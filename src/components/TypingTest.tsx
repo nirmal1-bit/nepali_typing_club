@@ -221,7 +221,7 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
       <div className="test-body">
         <div className="with-coach">
           <div className="paper ne long" ref={box}>
-            <Clusters enc={enc} ci={s.cur.ci} bad={bad} keys={settings.hints} />
+            <Clusters enc={enc} ci={s.cur.ci} typed={s.cur.typed} bad={bad} keys={settings.hints} />
           </div>
           <Coach correct={s.keys - s.badKeys} errors={s.badKeys} wpm={liveNet} goal={settings.target} progress={elapsed / total} />
         </div>

@@ -89,7 +89,7 @@ export default function Race({ lesson, onSave, onExit, onGoto, progress, free }:
         {ready && <StartPanel name="गाडी दौड" title={lesson.title} onStart={() => setCount(3)}>Every key you type moves your scooter. Reach the Kathmandu gate first.</StartPanel>}
       </div>
       <div className="race-text">
-        <div className="paper ne"><Clusters enc={t.enc} ci={t.ci} err={!!t.wrong} keys /></div>
+        <div className="paper ne"><Clusters enc={t.enc} ci={t.ci} typed={t.typed} err={!!t.wrong} keys /></div>
         <NextKey target={t.target} />
       </div>
 

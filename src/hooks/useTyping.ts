@@ -75,7 +75,7 @@ export function useTyping(text: string, active: boolean, onDone: (r: TypingDone)
   const ch = nextChar(enc, s.cur)
   const target: KeyStroke | null = ch === null ? null : strokeFor(ch)
   return {
-    enc, ci: s.cur.ci, idx: strokesDone(enc, s.cur), target, correct: s.correct, errors: s.errors, start: s.start,
+    enc, ci: s.cur.ci, typed: s.cur.typed, idx: strokesDone(enc, s.cur), target, correct: s.correct, errors: s.errors, start: s.start,
     now, wrong, done, reset, wpm, acc, started: s.start > 0, stamps: stamps.current, misses: misses.current,
   }
 }

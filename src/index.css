@@ -172,6 +172,15 @@ input[type='checkbox'] { accent-color: var(--acc); }
 .ch.cur .g { background: color-mix(in srgb, var(--acc) 22%, transparent); box-shadow: inset 0 -4px 0 var(--acc); }
 .ch.cur.err .g { background: color-mix(in srgb, var(--err) 25%, transparent); box-shadow: inset 0 -4px 0 var(--err); }
 .ch.bad .g { background: color-mix(in srgb, var(--err) 18%, transparent); box-shadow: inset 0 -3px 0 var(--err); }
+.ch.part { position: relative; }
+.ch.part .g { display: inline-grid; }
+.ch.part .g-ghost { grid-area: 1 / 1; visibility: hidden; }
+.ch.part .g-live { grid-area: 1 / 1; color: var(--ink); }
+.ch.part .g-tgt { position: absolute; left: 50%; bottom: calc(100% - 2px); transform: translateX(-50%); font-size: .38em; line-height: 1.1; color: var(--dim); white-space: nowrap; pointer-events: none; }
+.ek-split { display: inline-flex; gap: 4px; color: var(--dim); }
+.ek-split .ek-done { color: var(--ink); opacity: .55; }
+.ek-split .ek-cur { color: var(--acc); opacity: 1; }
+.ek-split .ek-err { color: var(--err); opacity: 1; }
 .metrics { align-items: baseline; }
 
 /* ---- warm-up before a new-letter lesson ---- */
