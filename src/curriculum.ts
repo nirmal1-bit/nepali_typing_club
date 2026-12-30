@@ -58,6 +58,8 @@ const shuffle = <T,>(r: Rng, a: T[]): T[] => {
 const uniq = <T,>(a: T[]) => [...new Set(a)]
 const chunk = <T,>(a: T[], n: number): T[][] => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n))
 const within = (n: Set<string>, learned: Set<string>) => { for (const x of n) if (!learned.has(x)) return false; return true }
+const TWO_JOIN = /[क-ह]्[क-ह]/g
+const THREE_JOIN = /[क-ह](?:्\u200d?[क-ह]){2,}/
 
 type Cls = 'cons' | 'half' | 'matra' | 'joiner' | 'halant' | 'reph' | 'vowel' | 'digit' | 'other'
 interface Entry { w: string; n: Set<string> }
@@ -125,11 +127,18 @@ function makeCourse(D: CourseDef): Course {
   const DICT = entries([...EARLY_WORDS, ...RARE_WORDS, ...WORDS, ...ADMIN_WORDS, ...D.words])
   const BY_UNIT = new Map<string, Entry[]>()
   for (const e of DICT) for (const u of e.n) { const l = BY_UNIT.get(u); if (l) l.push(e); else BY_UNIT.set(u, [e]) }
-  // `learned` only grows, so its size identifies it: cache which dictionary words it allows
-  const KNOWN = new Map<number, Entry[]>()
-  function known(learned: Set<string>): Entry[] {
-    let k = KNOWN.get(learned.size)
-    if (!k) KNOWN.set(learned.size, (k = DICT.filter((e) => within(e.n, learned))))
+  // `learned` only grows, so its size + join counts identify it: cache which dictionary words it allows
+  const KNOWN = new Map<string, Entry[]>()
+  const joinsOk = (w: string, allowThree: boolean, metJoins: Set<string> | null) => {
+    if (!allowThree && THREE_JOIN.test(w)) return false
+    if (!metJoins) return true
+    const m = w.match(TWO_JOIN)
+    return !m || m.every((p) => metJoins.has(p))
+  }
+  function known(learned: Set<string>, allowThree = true, metJoins: Set<string> | null = null): Entry[] {
+    const key = `${learned.size}:${+allowThree}:${metJoins?.size ?? -1}`
+    let k = KNOWN.get(key)
+    if (!k) KNOWN.set(key, (k = DICT.filter((e) => within(e.n, learned) && joinsOk(e.w, allowThree, metJoins))))
     return k
   }
   const SENT = entries([...GRADED, ...SENTENCES])
@@ -138,8 +147,12 @@ function makeCourse(D: CourseDef): Course {
   class Drill {
     private r: Rng
     private learned: Set<string>
-    constructor(r: Rng, learned: Set<string>) { this.r = r; this.learned = learned }
-    private ok(w: string) { return typeable(w) && within(needs(w), this.learned) }
+    private allowThree: boolean
+    private metJoins: Set<string> | null
+    constructor(r: Rng, learned: Set<string>, allowThree = true, metJoins: Set<string> | null = null) {
+      this.r = r; this.learned = learned; this.allowThree = allowThree; this.metJoins = metJoins
+    }
+    private ok(w: string) { return typeable(w) && within(needs(w), this.learned) && joinsOk(w, this.allowThree, this.metJoins) }
     private of(c: Cls, pool: Iterable<string> = this.learned) { return [...pool].filter((u) => cls(u) === c).map(unitText) }
 
     /** The unit on a carrier letter, so it can be typed on its own. */
@@ -148,7 +161,7 @@ function makeCourse(D: CourseDef): Course {
       if (c === 'digit' || c === 'other' || c === 'cons' || c === 'vowel') return o
       const cons = [...(u === D.eyelash ? ['य'] : D.carrier ? [D.carrier] : []), 'म', 'प', 'क', 'न', ...this.of('cons')]
       const make = { matra: (x: string) => x + o, halant: (x: string) => x + '्', joiner: (x: string) => x + o, reph: (x: string) => 'र्' + x, half: (x: string) => o + x }[c]
-      return cons.map(make).find((w) => this.ok(w) && needs(w).has(u)) ?? null
+      return cons.map(make).find((w) => typeable(w) && within(needs(w), this.learned) && needs(w).has(u)) ?? null
     }
     /** Made-up but typeable word containing `u`, using only letters from `pool`. */
     word(u: string, pool: Iterable<string> = this.learned): string | null {
@@ -164,7 +177,7 @@ function makeCourse(D: CourseDef): Course {
         if (o === 'रु.') return o + num()
         if (o === '%') return num() + '%'
         if (o === '/' || o === '=') return num() + o + num()
-        const w = pick(this.r, known(this.learned)).w.replace('?', '')
+        const w = pick(this.r, known(this.learned, this.allowThree, this.metJoins)).w.replace('?', '')
         for (const [a, b] of ['()', '“”', '‘’', '""', "''"]) if ((o === a || o === b) && canType(a) && canType(b)) return a + w + b
         if (o === '-') return `${w}-${w}`
         return w + o
@@ -181,7 +194,7 @@ function makeCourse(D: CourseDef): Course {
     }
     /** `n` words that practise `units`; `real` is the share taken from the dictionary. */
     text(units: string[], n: number, real: number): string {
-      const dict = new Map(units.map((u) => [u, shuffle(this.r, (BY_UNIT.get(u) ?? []).filter((e) => within(e.n, this.learned)).map((e) => e.w))]))
+      const dict = new Map(units.map((u) => [u, shuffle(this.r, (BY_UNIT.get(u) ?? []).filter((e) => within(e.n, this.learned) && joinsOk(e.w, this.allowThree, this.metJoins)).map((e) => e.w))]))
       const out: string[] = []
       for (let i = 0; i < n * 3 && out.length < n; i++) {
         const u = units[i % units.length]
@@ -192,7 +205,7 @@ function makeCourse(D: CourseDef): Course {
     }
     /** Real words only. */
     words(units: string[] | null, n: number): string[] {
-      const c = known(this.learned).filter((e) => !units || units.some((u) => e.n.has(u)))
+      const c = known(this.learned, this.allowThree, this.metJoins).filter((e) => !units || units.some((u) => e.n.has(u)))
       return shuffle(this.r, c).slice(0, n).map((e) => e.w)
     }
   }
@@ -212,6 +225,8 @@ function makeCourse(D: CourseDef): Course {
     /** units of the Romanized course that have not been in a real word yet */
     let recent: string[] = []
     let toJoin = D.joins, waiting: [string, string][] = []
+    let allowThree = D.id !== 'roman'
+    const metJoins = D.id === 'roman' ? new Set<string>() : null
 
     D.sections.forEach((def: SectionDef, si) => {
       const stage = si + 1, slug = `${D.slug}${stage}`
@@ -220,12 +235,15 @@ function makeCourse(D: CourseDef): Course {
       const counts: Record<string, number> = {}
       const add = (kind: Kind, title: string, desc: string, text: string, more: Partial<Lesson> = {}) => {
         if (!text.trim() && !more.game) return
+        if (metJoins && (kind === 'new' || kind === 'pattern')) {
+          for (const p of text.match(TWO_JOIN) ?? []) metJoins.add(p)
+        }
         // key = section + kind + running number, so other sections can change without moving it
         const n = (counts[kind] = (counts[kind] ?? 0) + 1)
         lessons.push({ course: D.id, id: ++id, key: `${slug}.${kind}.${more.units ? more.units.map((u) => [...u].map((c) => c.charCodeAt(0).toString(16)).join('')).join('_') : n}`,
           stage, kind, title, desc, text, keys: [], goalWpm: 5, minAcc: 80, group, ...more })
       }
-      const drill = () => new Drill(rngFor((id + 1) * 7), learned)
+      const drill = () => new Drill(rngFor((id + 1) * 7), learned, allowThree, metJoins)
       const r = rngFor(1000 + stage)
 
       const game = (units: string[] | null) => {
@@ -242,7 +260,7 @@ function makeCourse(D: CourseDef): Course {
         learnedAt.set(lessons[lessons.length - 1].key, new Set(learned))
       }
       const sentences = (n: number, wants?: (e: Entry) => boolean) => {
-        const pool = SENT.filter((e) => within(e.n, learned) && !usedSentences.has(e.w) && (!wants || wants(e)))
+        const pool = SENT.filter((e) => within(e.n, learned) && joinsOk(e.w, allowThree, metJoins) && !usedSentences.has(e.w) && (!wants || wants(e)))
         const got = shuffle(r, pool).slice(0, n)
         got.forEach((e) => usedSentences.add(e.w))
         return got.map((e) => e.w)
@@ -324,12 +342,17 @@ function makeCourse(D: CourseDef): Course {
           } else if (s[0] === 'mix') {
             add('practice', `Practice ${shown(fresh)}`, 'Just the keys you learned, mixed up.', d.text(shuffle(r, fresh), Math.max(14, fresh.length + 2), real(fresh, 0.5)), { keys: show(fresh) })
             fresh = []
-          } else if (s[0] === 'text') add(s[1], s[2], s[3], s[4], { keys: s[5] })
+          } else if (s[0] === 'text') {
+            if (s[2].startsWith('Three letters joined')) allowThree = true
+            add(s[1], s[2], s[3], s[4], { keys: s[5] })
+          }
           else if (s[0] === 'words') {
             // a word for each thing learned since the last words, then any others
-            const each = shuffle(r, recent).flatMap((u) => d.words([u], 1)[0] ?? (['digit', 'other'].includes(cls(u)) ? d.word(u) ?? [] : []))
-            const list = shuffle(r, uniq([...each, ...d.words(all.length ? all : null, 14)]).slice(0, Math.max(14, each.length)))
-            add('words', s[1] ?? `Words ${++words}`, 'Real words with the letters you know.', list.join(' '))
+            const reviewAll = /^(Review|Section|Everyday)/.test(s[1] ?? '')
+            const each = reviewAll ? [] : shuffle(r, recent).flatMap((u) => d.words([u], 1)[0] ?? (['digit', 'other'].includes(cls(u)) ? d.word(u) ?? [] : []))
+            const want = reviewAll ? 16 : 14
+            const list = shuffle(r, uniq([...each, ...d.words(!reviewAll && all.length ? all : null, want)]).slice(0, Math.max(want, each.length)))
+            add('words', s[1] ?? `Words ${++words}`, reviewAll ? 'Real Nepali words from everything you have learned so far.' : 'Real words with the letters you know.', list.join(' '))
             // what no word could use yet waits for the next words
             recent = recent.filter((u) => !list.some((w) => needs(w).has(u)))
           }
@@ -342,7 +365,19 @@ function makeCourse(D: CourseDef): Course {
             // a pair whose word has to wait is typed alone and with a sign; its word follows as soon as it can
             const look = now.filter(([p]) => s[2].includes(toKeys(p)))
             const parts = [...look, ...now.filter((x) => !look.includes(x)), ...later], size = Math.ceil(parts.length / Math.max(1, Math.round(parts.length / 13)))
-            chunk(parts, size).forEach((c, i, l) => add('pattern', `Join ${s[1]}${l.length > 1 ? ` ${i + 1}` : ''}`, 'Joined letters, then a word that uses them.',
+            const joinDesc = (c: [string, string][]) => {
+              const ps = c.map(([p]) => p)
+              if (s[1] === 'ग घ ङ' && ps.some((p) => p.startsWith('ङ्'))) return 'ङ has no half-form, so the next letter stacks below it: ङ्क is ङ + / + क, ङ्ग is ङ + / + ग.'
+              if (s[1] === 'ट ठ' && ps.some((p) => /^[टठ]्/.test(p))) return 'ट and ठ stack the next letter below them: ट्ट is ट + / + ट, ट्ठ is ट + / + ठ.'
+              if (s[1] === 'ड ढ ण' && ps.some((p) => /^[डढ]्/.test(p))) return 'ड and ढ stack the next letter below them: ड्ड is ड + / + ड.'
+              if (s[1] === 'द ध न' && ps.some((p) => p.startsWith('द्'))) return 'द tucks the next letter below it in shapes like द्ध (द + / + ध) and द्द (द + / + द).'
+              if (s[1] === 'स ह' && ps.some((p) => p.startsWith('ह्'))) return 'ह tucks the next letter inside or below it: ह्न (ह + / + न), ह्य (ह + / + य), ह्र (ह + / + र).'
+              if (ps.includes('ज्ञ') && s[1] === 'ज झ ञ') return 'ज + / + ञ makes the special shape ज्ञ. Type the first letter, then /, then the second.'
+              if (s[1] === 'श ष' && (ps.includes('क्ष') || ps.includes('श्र'))) return 'क + / + ष makes क्ष and श + / + र makes श्र. Joined letters, then a word that uses them.'
+              if (s[1] === 'ल व' && ps.includes('द्व')) return 'द + / + व makes द्व, with व tucked under द. Joined letters, then a word that uses them.'
+              return c.some(([, w]) => ready(w)) ? 'Joined letters, then a word that uses them.' : 'Type the first letter, then /, then the second letter to join them.'
+            }
+            chunk(parts, size).forEach((c, i, l) => add('pattern', `Join ${s[1]}${l.length > 1 ? ` ${i + 1}` : ''}`, joinDesc(c),
               c.map(([p, w], k) => (ready(w) ? `${p} ${w}` : `${p} ${p}${'ािोे'[k % 4]}`)).join(' '), { keys: uniq([...(i ? [] : show(s[2])), ...c.map((x) => x[0])]).slice(0, 2), ...(!i && s[2].length ? { units: s[2] } : {}) }))
           }
           else if (s[0] === 'sentences') add('sentences', 'Sentences', 'Type real sentences.', sentences(s[1]).join(' '))
@@ -353,8 +388,13 @@ function makeCourse(D: CourseDef): Course {
           else {
             // a section that adds no letters or digits is checked with everything learned
             const own = all.some((u) => ['cons', 'vowel', 'digit'].includes(cls(u))) ? all : null
-            if (s[0] === 'test') add('test', `${def.title} test`, '95% accuracy at the goal speed earns three stars.', own ? d.text(shuffle(r, own).slice(0, 22), 22, real(own, 0.8)) : d.words(null, 24).join(' '), { minAcc: 85 })
-            else game(own)
+            if (s[0] === 'test') {
+              const realWords = own && !own.some((u) => cls(u) === 'digit')
+                ? uniq([...d.words(own, 16), ...d.words(null, 22)]).slice(0, 22)
+                : []
+              const testText = realWords.length >= 12 ? shuffle(r, realWords).join(' ') : own ? d.text(shuffle(r, own).slice(0, 22), 22, real(own, 0.8)) : d.words(null, 24).join(' ')
+              add('test', `${def.title} test`, '95% accuracy at the goal speed earns three stars.', testText, { minAcc: 85 })
+            } else game(own)
           }
         }
         stages.push({ id: stage, title: def.title, ne: def.ne, desc: def.desc, keys: show(all), lessons })

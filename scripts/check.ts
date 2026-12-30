@@ -93,13 +93,20 @@ check('roman', ROMAN_SECTIONS, '`~@#&*_\\|L;', '')
   if (missing.size) fail('joined letters never taught', [...missing])
   // every joined form is met before the next letters come, and its word follows later
   const met = new Set<string>(), letters = new Set<string>(), typed = new Set<string>()
+  let allowThree = false
   for (const l of COURSES.roman.lessons) {
+    if (l.title.startsWith('Three letters joined')) allowThree = true
     const fresh = (l.units ?? []).map((u) => ROMAN.glyph[u]).filter((g) => /^[क-ह]$/.test(g))
     if (l.kind === 'new' && fresh.length) {
       for (const p of taught) if (!met.has(p) && p.split('्').every((c) => letters.has(c))) fail('joined form not met before the next letters', p, l.id)
       for (const c of fresh) letters.add(c)
     }
+    const allText = [l.text, ...(l.game?.items ?? [])].join(' ')
     if (l.kind === 'pattern' || l.kind === 'new') for (const w of l.text.split(' ')) { typed.add(w); for (const p of joinsIn(w)) met.add(p) }
+    else {
+      for (const p of joinsIn(allText)) if (!met.has(p)) fail('roman join used before taught', l.id, l.kind, l.title, p)
+      if (!allowThree) for (const p of joinsIn(allText, undefined, 3)) fail('roman 3-letter join used before taught', l.id, l.kind, l.title, p)
+    }
   }
   if (letters.size !== 33) fail('letters taught', letters.size)
   for (const [p, w] of JOINS) if (!met.has(p) || !typed.has(w)) fail('joined form or its word never typed', p, w)
