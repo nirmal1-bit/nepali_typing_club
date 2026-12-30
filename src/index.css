@@ -150,6 +150,11 @@ input[type='checkbox'] { accent-color: var(--acc); }
 .test-body > .with-coach > .paper { margin-top: 0; }
 .test-body > .nextkey { margin: 22px 0 20px; }
 .test-body > .hint { margin-top: 12px; }
+.test-foot { display: flex; justify-content: center; margin-top: 22px; }
+.test-foot .ghost { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 18px; font-size: .94rem; color: var(--dim); }
+.test-foot .ghost:hover { color: var(--ink); }
+.test-foot .ghost.armed { border-color: var(--acc); color: var(--ink); background: color-mix(in srgb, var(--acc) 14%, var(--surf)); }
+.test-foot .ghost.armed kbd { color: var(--acc); }
 .w { display: inline-flex; flex-direction: column; align-items: flex-start; position: relative; padding-top: 16px; }
 .wt { white-space: nowrap; line-height: 1.4; }
 .wk { display: flex; gap: 9px; padding-right: 12px; margin-bottom: 10px; }

@@ -32,9 +32,10 @@ export default function TypingTest({ store, onPractised }: { store: Store; onPra
   const history = store.history.filter(mine)
   const [phase, setPhase] = useState<'setup' | 'run' | 'done'>('setup')
   const [text, setText] = useState('')
+  const [runId, setRunId] = useState(0)
   const [summary, setSummary] = useState<Summary | null>(null)
 
-  const begin = () => { setText(buildPassage(settings.cat, settings.minutes, now.id)); setSummary(null); setPhase('run') }
+  const begin = () => { setText(buildPassage(settings.cat, settings.minutes, now.id)); setRunId((n) => n + 1); setSummary(null); setPhase('run') }
   const finish = (s: Summary) => {
     setSummary(s); setPhase('done')
     onPractised()
@@ -42,7 +43,7 @@ export default function TypingTest({ store, onPractised }: { store: Store; onPra
       accuracy: s.accuracy, passed: s.passed, cat: settings.cat, ...(roman && { course: 'roman' as const }) } satisfies TestRecord)
   }
 
-  if (phase === 'run') return <Run key={text} text={text} store={store} onFinish={finish} onCancel={() => setPhase('setup')} />
+  if (phase === 'run') return <Run key={runId} text={text} store={store} onFinish={finish} onRestart={begin} onCancel={() => setPhase('setup')} />
   if (phase === 'done' && summary) return <Done s={summary} store={store} onAgain={begin} onSetup={() => setPhase('setup')} />
 
   const best = history.reduce((a, r) => Math.max(a, r.net), 0)
@@ -117,7 +118,7 @@ export default function TypingTest({ store, onPractised }: { store: Store; onPra
 }
 
 /* ---------------- running test ---------------- */
-function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; onFinish: (s: Summary) => void; onCancel: () => void }) {
+function Run({ text, store, onFinish, onRestart, onCancel }: { text: string; store: Store; onFinish: (s: Summary) => void; onRestart: () => void; onCancel: () => void }) {
   const { settings } = store
   const { show } = useKb()
   const total = settings.minutes * 60
@@ -125,6 +126,8 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
   const st = useRef({ cur: START, entries: [] as Entry[], keys: 0, badKeys: 0, start: 0, done: false })
   const [now, setNow] = useState(0)
   const [wrong, setWrong] = useState<string | null>(null)
+  const [tabArmed, setTabArmed] = useState(false)
+  const tabRef = useRef({ armed: false, timer: 0 })
   const box = useRef<HTMLDivElement>(null)
   const enc = useMemo(() => kbd().encode(text), [text])
 
@@ -158,9 +161,30 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
       setNow(Date.now())
       if ((Date.now() - s.start) / 1000 >= total) finish()
     }, 100)
+    const disarm = () => {
+      if (!tabRef.current.armed) return
+      clearTimeout(tabRef.current.timer)
+      tabRef.current.armed = false
+      setTabArmed(false)
+    }
     const onKey = (e: KeyboardEvent) => {
       const s = st.current
       if (s.done) return
+      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        clearTimeout(tabRef.current.timer)
+        tabRef.current.armed = true
+        setTabArmed(true)
+        tabRef.current.timer = window.setTimeout(disarm, 2500)
+        return
+      }
+      if (e.key === 'Enter' && tabRef.current.armed) {
+        e.preventDefault()
+        disarm()
+        onRestart()
+        return
+      }
+      disarm()
       if (e.key === 'Escape') { e.preventDefault(); onCancel(); return }
       if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
@@ -187,7 +211,7 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
       if (s.cur.ci >= enc.cl.length) finish()
     })
     window.addEventListener('keydown', onKey)
-    return () => { clearInterval(iv); stop(); window.removeEventListener('keydown', onKey) }
+    return () => { clearInterval(iv); clearTimeout(tabRef.current.timer); stop(); window.removeEventListener('keydown', onKey) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -228,6 +252,14 @@ function Run({ text, store, onFinish, onCancel }: { text: string; store: Store; 
         {!s.start && <p className="hint">The clock starts when you press your first key.</p>}
         {settings.hints && <NextKey target={target} />}
         {settings.hints && show && <Keyboard target={target} wrong={wrong} />}
+        <div className="test-foot">
+          <button className={`ghost${tabArmed ? ' armed' : ''}`} onClick={(e) => { e.currentTarget.blur(); onRestart() }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
+            </svg>
+            {tabArmed ? <>Press <kbd>Enter</kbd> to restart</> : <>Restart test <kbd>Tab</kbd> <kbd>Enter</kbd></>}
+          </button>
+        </div>
       </div>
     </div>
   )
