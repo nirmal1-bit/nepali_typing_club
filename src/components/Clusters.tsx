@@ -77,7 +77,10 @@ const WordView = memo(function WordView({ w, ci, typed, bad, err, show, wpm }: {
   return (
     <span className="w">
       {wpm !== null && <small className="wpm">{wpm} wpm</small>}
-      <span className="wt">{w.cl.map((c) => <span key={c.i} className={`ch ${state(c)}`}><Glyph s={c.s} keys={c.keys} typed={c.i === ci ? typed : undefined} /></span>)}</span>
+      <span className="wt">{w.cl.map((c) => {
+        const opt = c.i === ci && typed ? (c.opts.find((o) => o.startsWith(typed)) ?? c.keys) : undefined
+        return <span key={c.i} className={`ch ${state(c)}`}><Glyph s={c.s} keys={c.keys} typed={opt ? typed : undefined} opt={opt} /></span>
+      })}</span>
       {show && (
         <span className="wk">
           {w.cl.map((c) => {
